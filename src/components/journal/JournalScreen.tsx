@@ -99,7 +99,7 @@ function Mobile({ sessionsOpen, setSessionsOpen, tab, setTab }: Props) {
   const round =
     "flex size-11 shrink-0 items-center justify-center rounded-full border border-line2 bg-raised";
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 pb-20">
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
         <div className="min-w-0">
           <p className="text-[12px] text-muted">{journalSubline.replace(" 2026", "")}</p>
@@ -128,7 +128,7 @@ function Mobile({ sessionsOpen, setSessionsOpen, tab, setTab }: Props) {
         <NetChip />
         <ChallengeChip />
       </div>
-      <div className="sticky top-2 z-20">
+      <div className="sticky top-0 z-20 -mx-4 bg-bg/85 px-4 py-2 backdrop-blur-[8px]">
         <div
           role="tablist"
           aria-label="Journal"

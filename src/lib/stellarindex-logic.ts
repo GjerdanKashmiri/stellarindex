@@ -838,14 +838,16 @@ export function solvedFrame(o: { size: number; mode?: FrameMode; fov?: number; v
     field.push({ x, y, d, o: 0.35 + r() * 0.55, c: tint < 0.15 ? '#FFE2C2' : tint < 0.35 ? '#CFDCFF' : '#FFFFFF' });
   }
   const labelled = (n: string) => n !== 'Pleione';
-  const fs = Math.max(9, Math.round(11 * f));
+  const fs = Math.max(9, Math.round(11 * f)), showMag = S >= 420;   // below 420 px the magnitudes are dropped so labels stay apart
   const named = PF_STARS.map((st) => {
     const p = proj(st.ra, st.dec), rad = Math.max(1.6, (6.6 - st.mag) * 1.25) * f;
-    const left = st.n === 'Electra' || st.n === 'Celaeno' || st.n === 'Taygeta';
-    const lx1 = left ? p.x - rad - 6 * f : p.x + rad + 6 * f, lx2 = left ? lx1 - 14 * f : lx1 + 14 * f;
+    // Label side chosen so neighbours never collide: Alcyone below its star, the west-side stars to the left, the rest to the right.
+    const side: 'left' | 'right' | 'below' = st.n === 'Alcyone' ? 'below' : ['Atlas', 'Electra', 'Celaeno', 'Taygeta'].includes(st.n) ? 'left' : 'right';
+    const textW = (st.n.length * 6.2 + (showMag ? 26 : 0)) * (fs / 11);
+    const lx1 = side === 'left' ? p.x - rad - 6 * f : side === 'right' ? p.x + rad + 6 * f : p.x, lx2 = side === 'left' ? lx1 - 14 * f : side === 'right' ? lx1 + 14 * f : p.x;
     const on = labelled(st.n) && mode === 'solved';
-    return { name: st.n, mag: st.mag.toFixed(1), cx: p.x, cy: p.y, rad, glow: rad * 2.2, ring: rad + 4 * f, lx1, lx2,
-      textX: left ? lx2 - 4 * f - (st.n.length * 6.2 + 26) * (fs / 11) : lx2 + 4 * f, textY: p.y - fs / 2,
+    return { name: st.n, mag: st.mag.toFixed(1), showMag, side, cx: p.x, cy: p.y, rad, glow: rad * 2.2, ring: rad + 4 * f, lx1, lx2,
+      textX: side === 'left' ? lx2 - 4 * f - textW : side === 'right' ? lx2 + 4 * f : p.x - textW / 2, textY: side === 'below' ? p.y + rad + 6 * f : p.y - fs / 2,
       marker: on && (o.showMarkers ?? true), label: on && (o.showLabels ?? true) };
   });
   const c = proj(56.75, 24.25), mer = proj(56.582, 23.948), mai = proj(56.457, 24.368);
@@ -862,7 +864,139 @@ export function solvedFrame(o: { size: number; mode?: FrameMode; fov?: number; v
     detect: [...named.map((n) => ({ x: n.cx - 9 * f, y: n.cy - 9 * f, w: 18 * f })), ...field.slice(0, 40).map((p) => ({ x: p.x - 5 * f, y: p.y - 5 * f, w: 10 * f }))],
     asterism: pairs.map(([a, b]) => ({ x1: P(a).cx, y1: P(a).cy, x2: P(b).cx, y2: P(b).cy })),
     ring: { show: mode === 'solved' && (o.showRing ?? true), cx: c.x, cy: c.y, r: ringR, badgeX: c.x, badgeY: Math.max(6, c.y - ringR - 24 * f), badge: 'M45 · Pleiades', badgeShow: mode === 'solved' && (o.showLabels ?? true) },
-    hud: { show: (o.hud ?? true) && mode !== 'clean', left: 'RA 03h 47m 24s · Dec +24° 07′', right: o.hudScale ?? '2.59° × 2.59° · 3.10″/px · N↑ E←' },
+    hud: { show: (o.hud ?? true) && mode !== 'clean', left: 'RA 03h 47m 24s · Dec +24° 07′', right: o.hudScale ?? '2.59° × 2.59° · 3.10″/px · N↑ E←', stacked: S < 420 },   // stacked = two lines on small frames
     aria: mode === 'scanning' ? 'Star field being plate-solved: detected stars boxed, matching asterism lines drawn' : 'Solved frame of M45, the Pleiades, with the brightest members labelled',
   };
 }
+
+// ---- Import (route /import): one pure function returns the whole screen for the current state ----
+export type ImportState = {
+  file: number;            // index in IM_FILES (3 = queued, not selectable)
+  stage?: number;          // steps finished; undefined = all finished (default view). Replay sets 0 and adds 1 every 1.1 s.
+  obj?: string;            // “Change object” on a solved file (IM_CAT id), default 'M45'
+  pick?: string | null;    // the user’s candidate on the failed file
+  deep?: boolean;          // deep solve used on the failed file (Plus)
+  rig?: string;            // rig chosen by hand (A / B); undefined = auto
+  ep?: string;             // eyepiece chosen by hand
+  offline?: boolean;       // network offline and not yet reconnected
+};
+export const IMPORT_STEP_MS = 1100;
+type ImRig = { id: string; tel: string; fl: number; cam: string; camKey: string; px: number; pf?: number; kind: string; eps?: string[] };
+type ImFile = { name: string; size: string; res?: string; camKey?: string; rig?: string; ep?: string; method?: string; time?: string; fail?: boolean; queued?: boolean };
+const near10 = (a: number, b: number) => Math.abs(a - b) / b < 0.1;
+
+export function importView(S: ImportState) {
+  const FILES = IM_FILES as unknown as ImFile[], RIGS = IM_RIGS as unknown as ImRig[];
+  const F = FILES[S.file] ?? FILES[0]!, phone = F.method === 'afocal';
+  const autoRig = RIGS.find((r) => r.id === F.rig) ?? RIGS[0]!, rig = RIGS.find((r) => r.id === S.rig) ?? autoRig;
+  const afocal = rig.kind === 'afocal', mismatch = rig.camKey !== F.camKey;
+  const rigEps = IM_EPS.filter((x) => (rig.eps ?? []).includes(x.id));
+  const ep = rigEps.find((x) => x.id === (S.ep ?? F.ep)) ?? rigEps[0] ?? IM_EPS[0]!;
+  const mag = rig.fl / ep.f, efl = (rig.pf ?? 6.76) * mag, scale = 206.265 * rig.px / efl, tfov = ep.afov / mag, trScale = 206.265 * rig.px / rig.fl;
+  const fileEp = IM_EPS.find((x) => x.id === F.ep);
+  const imgFov = phone && fileEp ? fileEp.afov / (autoRig.fl / fileEp.f) : 2.59;
+  const imgScale = phone && fileEp ? 206.265 * autoRig.px / ((autoRig.pf ?? 6.76) * autoRig.fl / fileEp.f) : 3.1;
+
+  const all: { title: string; detail: string; pend?: boolean }[] = F.method === 'prime' ? [
+    { title: 'Read EXIF', detail: 'exifr · no camera tags · Siril export → gear from Rig ' + F.rig },
+    { title: 'Detect stars', detail: '412 stars · median FWHM 2.4 px' },
+    { title: 'Match star pattern', detail: 'scale hint ' + (trScale * 0.9).toFixed(2) + '–' + (trScale * 1.1).toFixed(2) + '″/px (rig) · 7 quads' },
+    { title: 'Solved', detail: 'RA 03h 47m 24s · Dec +24° 07′ · rot 12.4° · 0.8 s' },
+  ] : F.fail ? [
+    { title: 'Read EXIF', detail: 'iPhone 15 Pro · 2026:11:28 22:14:07 · lens 6.76 mm' },
+    { title: 'Mask eyepiece circle', detail: 'field stop found · r = 1490 px · outer 8% ignored' },
+    { title: 'Detect stars', detail: '4 stars — at least 8 needed' },
+    { title: 'Match star pattern', detail: 'not enough stars to build quads' },
+  ] : [
+    { title: 'Read EXIF', detail: 'iPhone 15 Pro · 2026:11:28 22:05:31 · lens 6.76 mm' },
+    { title: 'Mask eyepiece circle', detail: 'field stop found · r = 1488 px · outer 8% ignored' },
+    { title: 'Detect stars', detail: '63 stars · median FWHM 3.9 px' },
+    { title: 'Match star pattern', detail: 'scale hint ' + (scale * 0.9).toFixed(2) + '–' + (scale * 1.1).toFixed(2) + '″/px · 5 quads' },
+    { title: 'Solved', detail: 'RA 03h 47m 31s · Dec +24° 08′ · rot 171.2° · 1.9 s' },
+  ];
+  const offline = !!S.offline;
+  const defs = offline ? all.filter((d) => d.title !== 'Solved').map((d) => (d.title === 'Match star pattern' ? { ...d, detail: 'waits for a connection · queued 23:52', pend: true } : d)) : all;
+  const N = defs.length, st = S.stage ?? N, complete = st >= N, pick = S.pick ?? null;
+  const steps = defs.map((d, i) => {
+    const pend = !!d.pend && i < st, fail = !offline && !!F.fail && i === N - 1 && i < st;
+    const state: 'done' | 'running' | 'failed' | 'pending' | 'waiting' = fail ? 'failed' : pend ? 'pending' : i < st ? 'done' : i === st ? 'running' : 'waiting';
+    return { title: d.title, detail: d.detail, state };   // icons: done ✓ good · running spinner · failed ✗ bad · pending clock warn · waiting dot line2
+  });
+  const solved = !offline && complete && (!F.fail || !!pick), failed = !offline && complete && !!F.fail && !pick;
+  const objId = F.fail ? pick ?? 'M45' : S.obj ?? 'M45';
+  const o = IM_CAT.find((x) => x.id === objId) ?? IM_CAT[0]!;
+  const frameSolved = solved && (!F.fail || pick === 'M45');
+
+  const files = FILES.map((f, i) => {
+    const sel = i === S.file;
+    let status = 'Solved · M45', tone: Tone = 'good';
+    if (f.queued) { status = 'Queued'; tone = 'faint'; }
+    else if (offline) { status = 'Waits for connection'; tone = 'warn'; }
+    else if (sel && !complete) { status = 'Solving…'; tone = 'accent'; }
+    else if (f.fail) { status = S.deep ? 'Solved · M45 (deep)' : pick ? 'Confirmed · ' + pick : 'Needs your pick'; tone = pick ? 'good' : 'warn'; }
+    const fr = RIGS.find((r) => r.id === (sel && S.rig ? S.rig : f.rig));
+    return { name: f.name, size: f.size, rigLine: f.queued || !fr ? 'Waiting' : 'Rig ' + fr.id + ' · ' + fr.tel + ' + ' + fr.cam.replace('ZWO ', ''), status, tone, selected: sel, disabled: !!f.queued };
+  });
+
+  const why = S.rig && S.rig !== F.rig ? 'Changed by you · auto-match was Rig ' + F.rig + '.'
+    : phone ? 'Auto: “iPhone 15 Pro” in EXIF — only Rig B uses the phone.' : 'Auto: no camera tags, but 3008 × 3008 px is the ASI533MC Pro — only Rig A has it.';
+  let check = '', checkTone: Tone = 'faint';
+  if (offline) check = 'Rig matched by camera on this device · the scale check runs with identification.';
+  else if (mismatch) { check = 'This image is ' + F.res + ' from ' + (F.camKey === 'iphone' ? 'an iPhone' : 'the ASI533MC Pro') + ' — Rig ' + rig.id + ' uses ' + rig.cam + '.'; checkTone = 'warn'; }
+  else if (!afocal) { if (complete) { const ok = near10(trScale, IM_SOLVED.prime); check = ok ? '✓ Solved scale ' + IM_SOLVED.prime.toFixed(2) + '″/px matches the rig' : 'Solved scale ' + IM_SOLVED.prime.toFixed(2) + '″/px doesn’t match this rig'; checkTone = ok ? 'good' : 'warn'; } }
+  else if (F.fail) { if (complete) check = 'No solve, so the eyepiece can’t be confirmed — using the last one logged for Rig B.'; }
+  else if (!complete) check = 'Rig B has two eyepieces — the solved scale will tell which one was used.';
+  else if (near10(scale, IM_SOLVED.afocal)) { check = '✓ Solved scale ' + IM_SOLVED.afocal.toFixed(2) + '″/px matches ' + ep.label; checkTone = 'good'; }
+  else { const best = rigEps.find((x) => near10(206.265 * rig.px / ((rig.pf ?? 6.76) * rig.fl / x.f), IM_SOLVED.afocal)); check = 'Solved scale ' + IM_SOLVED.afocal.toFixed(2) + '″/px points to ' + (best ? best.label : 'another eyepiece') + '.'; checkTone = 'warn'; }
+
+  return {
+    header: IM_HEADER, offline, files, steps, pct: Math.round(Math.min(st, N) / N * 100), stepCount: N, complete,
+    frame: { mode: (frameSolved ? 'solved' : st >= 1 && !complete ? 'scanning' : 'clean') as FrameMode, fov: Number(imgFov.toFixed(2)), vignette: phone, starCount: F.fail ? 5 : 230,
+      hudScale: phone ? imgFov.toFixed(2) + '° circle · ' + imgScale.toFixed(2) + '″/px · afocal' : '2.59° × 2.59° · 3.10″/px · N↑ E←' },
+    rig: { selected: rig.id, options: RIGS.map((r) => ({ id: r.id, label: 'Rig ' + r.id + ' · ' + r.tel + ' + ' + r.cam.replace('ZWO ', '') })), why, afocal,
+      eyepiece: ep.id, eyepieces: rigEps.map((x) => ({ id: x.id, label: x.label })),
+      calc: [{ k: 'Eff. focal', v: Math.round(efl) + ' mm' }, { k: 'Scale', v: scale.toFixed(2) + '″/px' }, { k: 'Field', v: tfov.toFixed(2) + '° circle' }],
+      formula: '6.76 mm × (' + rig.fl + ' / ' + ep.f + ') = ' + Math.round(efl) + ' mm · ' + Math.round(mag) + '×', check, checkTone },
+    result: {
+      working: !complete && !offline, solved, failed, pending: offline,
+      idLabel: F.fail ? (S.deep ? 'Identified · deep solve' : 'Confirmed by you') : 'Identified',
+      object: { id: o.id, name: o.name, sub: o.type + ' · ' + o.con, facts: [{ k: 'RA', v: o.ra }, { k: 'Dec', v: o.dec }, { k: 'Magnitude', v: o.mag }, { k: 'Size', v: o.size }, { k: 'Distance', v: o.dist }, { k: 'Constellation', v: o.con }] },
+      catalog: IM_CAT.map((c) => ({ id: c.id, label: c.label })),
+      matched: F.fail ? (S.deep ? ['deep solve · Plus', '4 stars vs. full catalog', 'EXIF time + GPS'] : ['your pick', 'objects up at 22:14', 'eyepiece ' + (fileEp ? fileEp.label : '')]) : phone ? ['star pattern', 'afocal scale hint', 'EXIF time + GPS'] : ['star pattern', 'filename “pleiades”', 'session time + location'],
+      challenge: solved && o.id === 'M45' ? { title: F.fail && !S.deep ? 'Challenge logged — M45 · Pleiades' : 'Challenge complete — M45 · Pleiades', tier: 'Nightly challenge · Easy',
+        note: F.fail && !S.deep ? 'Picked by you, not plate-solved — counts as logged, not verified.' : S.deep ? 'Plate-solved in the cloud (deep solve) · this session is now marked.' : 'Plate-solved, shot tonight from Belgrade · this session is now marked.' } : null,
+      failCopy: { label: 'Couldn’t solve', title: 'Pick from objects up at 22:14', body: 'Only 4 stars in a 0.36° field — at least 8 are needed to match a pattern. Pick what you were pointing at, or try deep solve.',
+        deepButton: 'Try deep solve', deepNote: 'Matches even a handful of stars against a far larger catalog, in the cloud.' },
+      candidates: IM_CANDS.map((c) => ({ id: c.id, name: IM_CAT.find((x) => x.id === c.id)?.label ?? c.id, meta: c.meta })),
+      pendingCard: { label: 'Saved · identification pending', title: 'Filled in automatically when you’re back online', items: ['Object name and catalog data', 'RA / Dec, rotation and plate scale', 'Rig and eyepiece confirmation', 'Nightly challenge check'] },
+      workingText: 'Identifying the object… matching the star pattern against the built-in catalog.',
+    },
+    exif: !phone
+      ? [{ k: 'Software', v: 'Siril 1.4' }, { k: 'Created', v: '2026-11-29 00:12' }, { k: 'Size', v: '3008 × 3008' }, { k: 'Camera', v: '— no tags' }, { k: 'Exposure', v: '— no tags' }, { k: 'GPS', v: '— not in file' }]
+      : [{ k: 'Date', v: '2026-11-28 ' + F.time }, { k: 'Camera', v: 'iPhone 15 Pro' }, { k: 'Lens', v: '6.76 mm f/1.78' }, { k: 'Exposure', v: F.fail ? '1/2 s · Night mode' : '1/3 s · Night mode' }, { k: 'ISO', v: F.fail ? '2500' : '2000' }, { k: 'GPS', v: '44.82° N 20.46° E' }],
+    filled: afocal
+      ? [{ k: 'Rig', v: 'Rig ' + rig.id + (S.rig ? '' : ' (auto)') }, { k: 'Telescope', v: rig.tel }, { k: 'Eyepiece', v: ep.label }, { k: 'Magnif.', v: Math.round(mag) + '×' }, { k: 'Eff. focal', v: Math.round(efl) + ' mm' }, { k: 'Scale', v: scale.toFixed(2) + '″/px' }]
+      : [{ k: 'Rig', v: 'Rig ' + rig.id + (S.rig ? '' : ' (auto)') }, { k: 'Camera', v: rig.cam }, { k: 'Telescope', v: rig.tel }, { k: 'Subs', v: '40 × 180 s (filename)' }, { k: 'Captured', v: '28 Nov 21:10–23:40 (session)' }, { k: 'Scale', v: trScale.toFixed(2) + '″/px' }],
+    offlineBanner: { title: 'You’re offline', body: 'EXIF, rig and star detection run on this device. Identification is queued and fills in by itself once you’re back online — no need to reopen anything.', button: 'Simulate reconnect (demo)' },
+    footer: { note: 'Images stay on this device. Nothing is uploaded in demo mode.', cancel: 'Cancel', add: 'Add to note' },
+    dropZone: { title: 'Drop more images or browse', types: 'JPG · PNG · TIFF · HEIC' },
+  };
+}
+
+// ---- Export (route /export) ----
+export type ExportFormat = 'pdf' | 'md' | 'jpg' | 'reddit';
+export const EXPORT_FORMATS: { id: ExportFormat; badge: string; label: string; short: string; desc: string; preview: string; fileName: string; primary: string; primaryIcon: string; foot: string; visual: boolean }[] = [
+  { id: 'pdf', badge: 'PDF', label: 'PDF', short: 'PDF', desc: 'Print-ready A4 / Letter, via print dialog', preview: 'A4 portrait', fileName: '2026-11-28_M45_note.pdf', primary: 'Save as PDF', primaryIcon: 'printer', foot: 'Opens the print dialog with a print stylesheet — choose “Save as PDF”.', visual: true },
+  { id: 'md', badge: '.md', label: 'Markdown', short: 'Markdown', desc: 'Plain text + image, for Obsidian or Git', preview: 'Markdown', fileName: '2026-11-28_M45_note.md', primary: 'Download .md', primaryIcon: 'download', foot: 'Image is exported next to the .md file under images/.', visual: false },
+  { id: 'jpg', badge: 'JPG', label: 'Image (JPG)', short: 'Image', desc: 'The note rendered as one shareable image', preview: '1600 px wide', fileName: '2026-11-28_M45_note.jpg', primary: 'Download JPG', primaryIcon: 'download', foot: 'Rendered in the browser from the note itself.', visual: true },
+  { id: 'reddit', badge: 'r/', label: 'Reddit post', short: 'Reddit', desc: 'Title + formatted body, ready to paste', preview: 'Reddit markdown', fileName: 'r/astrophotography', primary: 'Open Reddit submit', primaryIcon: 'external-link', foot: 'Copy the body, then paste it into the post after attaching your image.', visual: false },
+];
+export const EXPORT_OPTIONS = {
+  pdf: { paper: ['A4', 'US Letter'], printFriendly: 'Print-friendly (light background)' },
+  md: { zip: 'Bundle image as .zip', yaml: 'Include YAML front matter' },
+  jpg: { width: ['1600 px', '2400 px', '1080 px (story)'], theme: 'Use current theme' },
+  reddit: { subreddits: ['r/astrophotography', 'r/telescopes', 'r/Astronomy'], title: 'M45 – the Pleiades under an 80% Moon, 2 h with a RedCat 51 [Bortle 4]' },
+  pro: { title: 'Pro export', items: ['High resolution, no watermark', 'Layout templates — Classic · Poster · Minimal'] },
+};
+/** Generated text for the Markdown and Reddit previews (copied verbatim by “Copy to clipboard”). */
+export const exportText = (f: ExportFormat) => (f === 'md' ? EX_MD : f === 'reddit' ? EX_REDDIT : '');

@@ -394,3 +394,27 @@
 .si-fade-x {
   mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
 }
+
+/* Export → PDF: print only the paper-variant note */
+.si-print-only {
+  display: none;
+}
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .si-print-only,
+  .si-print-only * {
+    visibility: visible !important;
+  }
+  .si-print-only {
+    display: block !important;
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+  .si-print-only article {
+    width: 100% !important;
+    border: 0 !important;
+  }
+}

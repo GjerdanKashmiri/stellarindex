@@ -44,3 +44,5 @@ use the editor.
 - Journal deep links live in the URL (`/journal?sessions=1&tab=note&rig=B`, validated by src/lib/journal-search.ts); rigs and session (visibility, favourites, toggles, note edits) persist via store slices `rigs` / `session`. Why: same pattern as Sky and Community.
 - SolvedFrame (src/components/frame) and ObservingNote (src/components/note) are shared by Journal, Import and Export; all geometry comes from the logic file. Why: one rendering for every screen.
 - Network demo state is online → offline → syncing → done; "pending" means offline or syncing. Why: drives the reconnect sequence and pending note.
+- Import renders only what `importView(state)` returns; its state lives in the store `imports` slice, file/tab deep links in the URL (`/import?file=2&tab=rig`, src/lib/task-search.ts). Why: one pure function owns the screen's rules.
+- Import and Export are desktop modals over an inert Journal (src/components/shell/TaskModal.tsx), full screen on phones; exports run client-side only (print stylesheet `.si-print-only`, Blob downloads, html-to-image). Why: browser-only prototype.

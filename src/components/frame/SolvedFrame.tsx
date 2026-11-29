@@ -118,7 +118,7 @@ export function SolvedFrame({
           .map((n) => (
             <g key={n.name} style={{ stroke: accent }} fill="none" strokeWidth={1}>
               <circle cx={n.cx} cy={n.cy} r={n.ring} />
-              <line x1={n.lx1} y1={n.cy} x2={n.lx2} y2={n.cy} />
+              {n.lx1 !== n.lx2 && <line x1={n.lx1} y1={n.cy} x2={n.lx2} y2={n.cy} />}
             </g>
           ))}
       </svg>
@@ -137,7 +137,8 @@ export function SolvedFrame({
               textShadow: "0 1px 2px #000",
             }}
           >
-            {n.name} <span className="font-mono opacity-60">{n.mag}</span>
+            {n.name}
+            {n.showMag && <span className="font-mono opacity-60"> {n.mag}</span>}
           </span>
         ))}
       {g.ring.badgeShow && (
@@ -159,15 +160,18 @@ export function SolvedFrame({
       )}
       {g.hud.show && (
         <div
-          className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-2.5 pb-1.5 font-mono"
+          className={
+            "absolute inset-x-0 bottom-0 flex gap-x-2 px-2.5 pb-1.5 font-mono " +
+            (g.hud.stacked ? "flex-col justify-end leading-tight" : "items-end justify-between")
+          }
           style={{
-            height: hudH * 1.6,
+            height: hudH * (g.hud.stacked ? 2.2 : 1.6),
             fontSize: Math.max(9, g.fs - 1),
             color: "#E8EEFF",
             background: "linear-gradient(180deg, transparent, rgba(0,0,0,.78))",
           }}
         >
-          <span className="truncate">{g.hud.left}</span>
+          <span className={g.hud.stacked ? "" : "truncate"}>{g.hud.left}</span>
           <span className="shrink-0">{g.hud.right}</span>
         </div>
       )}

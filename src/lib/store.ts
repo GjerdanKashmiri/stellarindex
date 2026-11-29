@@ -15,6 +15,7 @@ import {
   SEED_SESSION_RIGS,
   nextRigId,
   toggleGear,
+  type ExportFormat,
   type GearCat,
   type RigSel,
 } from "./stellarindex-logic";
@@ -82,7 +83,19 @@ export type Session = {
   formatToggles: string[];
   noteTitle: string | null;
   noteBody: (string | null)[];
+  exportFormat: ExportFormat;
 };
+/** Import screen state (ImportState minus `offline`, which comes from the network). */
+export type Imports = {
+  file: number;
+  stage?: number | undefined;
+  obj?: string | undefined;
+  pick?: string | null | undefined;
+  deep?: boolean | undefined;
+  rig?: string | undefined;
+  ep?: string | undefined;
+};
+const EXPORT_IDS: ExportFormat[] = ["pdf", "md", "jpg", "reddit"];
 const seedRigs = (): Rigs => ({
   rigs: JSON.parse(JSON.stringify(J_RIGS)) as Record<string, RigSel>,
   inSession: [...SEED_SESSION_RIGS],
@@ -96,6 +109,7 @@ const seedSession = (): Session => ({
   formatToggles: [],
   noteTitle: null,
   noteBody: [null, null],
+  exportFormat: "pdf",
 });
 export type Quote = { state: QuoteState; winner: string };
 const idleQuote = (): Quote => ({ state: "idle", winner: "" });
@@ -107,7 +121,7 @@ const seed = () => ({
   // Filled by later screens.
   rigs: seedRigs(),
   session: seedSession(),
-  imports: {} as Record<string, unknown>,
+  imports: { file: 0 } as Imports,
   community: { loc: "BEG", liked: [], pressed: [], club: false, mine: [] } as Community,
   quote: idleQuote(),
   plus: { trial: false } as Plus,
@@ -146,6 +160,8 @@ type State = ReturnType<typeof seed> & {
   toggleFormat: (id: string) => void;
   setNote: (field: "title" | 0 | 1, text: string) => void;
   reconnect: () => void;
+  setImports: (patch: Partial<Imports>, replace?: boolean) => void;
+  setExportFormat: (f: ExportFormat) => void;
 };
 
 const toggle = (list: string[], id: string) =>
@@ -187,6 +203,9 @@ function readSession(v: Partial<Session> | null, base: Session): Session {
     formatToggles: strs(v.formatToggles),
     noteTitle: str(v.noteTitle),
     noteBody: [str(body[0]), str(body[1])],
+    exportFormat: EXPORT_IDS.includes(v.exportFormat as ExportFormat)
+      ? (v.exportFormat as ExportFormat)
+      : "pdf",
   };
 }
 
@@ -354,6 +373,13 @@ export const useStore = create<State>((set, get) => {
         sessionSet({ noteBody });
       }
     },
+    setImports: (patch, replace) =>
+      set((s) => ({
+        imports: replace
+          ? ({ file: s.imports.file, ...patch } as Imports)
+          : { ...s.imports, ...patch },
+      })),
+    setExportFormat: (exportFormat) => sessionSet({ exportFormat }),
     reconnect: () => {
       if (get().network !== "offline") return;
       if (netTimer) clearTimeout(netTimer);
