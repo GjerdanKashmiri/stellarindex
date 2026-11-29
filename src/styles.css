@@ -251,7 +251,7 @@
 @layer base {
   * { border-color: var(--line); }
   html { background-color: var(--bg); color-scheme: dark; }
-  body { background-color: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 14px; -webkit-font-smoothing: antialiased; }
+  body { background-color: transparent; color: var(--text); font-family: var(--font-sans); font-size: 14px; -webkit-font-smoothing: antialiased; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 
@@ -265,4 +265,18 @@
 .si-fade { animation: si-fade 200ms ease-out; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+@keyframes si-trails { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
+.si-trails-layer {
+  transform-origin: 50% 50%;
+  will-change: transform;
+  animation: si-trails var(--trails-duration, 71.8s) linear infinite;
+  animation-delay: var(--trails-delay, 0s);
+}
+@media (prefers-reduced-motion: reduce) {
+  .si-trails-layer {
+    animation-duration: var(--trails-duration, 71.8s) !important;
+    animation-play-state: paused !important;
+  }
 }

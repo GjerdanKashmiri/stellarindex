@@ -1,0 +1,9 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`star trails > first star is deterministic for seed 4471 1`] = `
+{
+  "cls": 2,
+  "col": 3,
+  "r": 550.56,
+}
+`;
