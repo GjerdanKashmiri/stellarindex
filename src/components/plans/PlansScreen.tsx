@@ -1,3 +1,4 @@
+import { PLUS_PRICE } from "@/lib/pricing";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Check, X } from "lucide-react";
 import { PLANS } from "@/lib/stellarindex-logic";
@@ -58,7 +59,7 @@ export function PlansScreen() {
         </section>
         <section className="nebula rounded-[22px] border-[1.5px] border-accent p-5">
           <h2 className="font-display text-[22px]">
-            {plus.name} <span className="text-[14px] text-muted">{plus.price}</span>
+            {plus.name} <span className="text-[14px] text-muted">{PLUS_PRICE}</span>
           </h2>
           <p className="mt-2 text-[14px] text-muted">{plus.lead}</p>
           <Checks items={plus.items} />

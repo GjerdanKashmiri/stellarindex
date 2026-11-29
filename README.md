@@ -30,7 +30,7 @@ Press **Shift + D** anywhere (or tap the avatar 5 times on a phone) for "Demo co
 
 ## What is simulated
 
-Plate solving, weather and forecasts, payments (Plus trial), tickets, shops and quotes, and sync/reconnect are all simulated. Open placeholders in the spec copy: `[PRICE]` and `[FEE]`.
+Plate solving, weather and forecasts, payments (Plus trial), tickets, shops and quotes, and sync/reconnect are all simulated. Open placeholder in the spec copy: `[FEE]`. Plus costs €29.99 per year, billed yearly only (no monthly plan).
 
 ## Persistence
 
