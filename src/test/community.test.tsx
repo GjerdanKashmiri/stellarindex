@@ -48,6 +48,17 @@ describe("Featured", () => {
     expect(screen.getByText("Top 24 public sessions · Texas · this month")).toBeInTheDocument();
   });
 
+  it("Featured badge follows the selected scope: World 50, Texas 24", async () => {
+    act(() => useStore.getState().setLoc("AUS"));
+    await community();
+    const badge = () => screen.getByRole("tab", { name: /Featured/ });
+    expect(badge()).toHaveTextContent("50");
+    fireEvent.click(screen.getByRole("radio", { name: "Texas" }));
+    expect(badge()).toHaveTextContent("24");
+    fireEvent.click(screen.getByRole("radio", { name: "World" }));
+    expect(badge()).toHaveTextContent("50");
+  });
+
   it("shows 10, Show more reaches 50, heart adds one and persists", async () => {
     await community();
     expect(screen.getAllByRole("article")).toHaveLength(10);

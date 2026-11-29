@@ -24,19 +24,35 @@ const PAGES: CardKind[][] = [
 function MobilePager({ cards }: { cards: ReturnType<typeof conditionCards> }) {
   const [page, setPage] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
+  const pages = useRef<(HTMLDivElement | null)[]>([]);
+  const [h, setH] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    const el = pages.current[page];
+    if (!el) return;
+    const measure = () => setH(el.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [page]);
   return (
     <div>
       <div
         ref={ref}
+        style={h ? { height: h, transition: "height .2s" } : undefined}
         onScroll={(e) =>
           setPage(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))
         }
-        className="flex snap-x snap-mandatory items-start overflow-x-auto [scrollbar-width:none]"
+        className="flex snap-x snap-mandatory items-start overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
         aria-label="Conditions"
       >
         {PAGES.map((p, i) => (
           <div
             key={i}
+            ref={(el) => {
+              pages.current[i] = el;
+            }}
             className="grid w-full shrink-0 snap-start grid-cols-2 gap-2.5"
             aria-label={`Page ${i + 1} of 2`}
           >

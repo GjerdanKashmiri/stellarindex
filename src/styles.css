@@ -357,3 +357,40 @@
     animation-play-state: paused !important;
   }
 }
+
+/* Solved frame: scanning sweep + asterism pulse */
+@keyframes si-sweep {
+  from {
+    top: -12%;
+  }
+  to {
+    top: 100%;
+  }
+}
+@keyframes si-pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+.si-sweep {
+  animation: si-sweep 2.6s linear infinite;
+}
+.si-pulse {
+  animation: si-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .si-sweep {
+    display: none;
+  }
+  .si-pulse {
+    animation: none;
+    opacity: 0.95;
+  }
+}
+.si-fade-x {
+  mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+}

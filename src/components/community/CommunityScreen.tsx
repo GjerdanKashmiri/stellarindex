@@ -27,6 +27,7 @@ type Report = ReturnType<typeof rankedReports>[number];
 type Scope = { k: string; v?: string; label: string };
 
 const TOAST_MS = 2600;
+const PUBLIC_FOOTNOTE = CM_COPY.footnote.split(". ")[0] + ". Your session from 28 Nov is public.";
 const QUEUED = " · sends when online";
 const cache = new Map<string, Report[]>();
 /** Memoised per location + scope so tab switches never rebuild the list. */
@@ -143,13 +144,17 @@ const reportId = (r: Report) => r.rank + ":" + r.by + ":" + r.title;
 function Featured({
   locId,
   listRef,
+  si,
+  setSi,
 }: {
   locId: string;
   listRef: React.RefObject<HTMLDivElement | null>;
+  si: number;
+  setSi: (i: number) => void;
 }) {
   const loc = CM_LOCS.find((l) => l.id === locId) ?? CM_LOCS[0]!;
   const scopes = scopesFor(loc) as Scope[];
-  const [si, setSi] = useState(0);
+  const isPublic = useStore((s) => s.session.visibility === "public");
   const [shown, setShown] = useState(10);
   const scope = scopes[si] ?? scopes[0]!;
   const list = reportsFor(locId, scope);
@@ -205,7 +210,7 @@ function Featured({
           {more}
         </button>
       ) : (
-        <p className="text-[12px] text-muted">{CM_COPY.footnote}</p>
+        <p className="text-[12px] text-muted">{isPublic ? PUBLIC_FOOTNOTE : CM_COPY.footnote}</p>
       )}
     </div>
   );
@@ -301,18 +306,47 @@ function EventForm({ onDone }: { onDone: (posted: boolean) => void }) {
   );
 }
 
+function EventButton({
+  open,
+  onClick,
+  btnRef,
+}: {
+  open: boolean;
+  onClick: () => void;
+  btnRef: React.RefObject<HTMLButtonElement | null>;
+}) {
+  return (
+    <button
+      ref={btnRef}
+      aria-expanded={open}
+      onClick={onClick}
+      className="inline-flex h-9 shrink-0 items-center rounded-full bg-accent px-3.5 text-[13px] font-semibold text-accent-ink"
+    >
+      + Event
+    </button>
+  );
+}
+
 function Events({
   locId,
   range,
   setRange,
   cat,
   setCat,
+  form,
+  setForm,
+  plusRef,
+  inlineButton,
 }: {
   locId: string;
   range: number;
   setRange: (r: number) => void;
   cat: string;
   setCat: (c: string) => void;
+  form: boolean;
+  setForm: (on: boolean) => void;
+  plusRef: React.RefObject<HTMLButtonElement | null>;
+  inlineButton: boolean;
 }) {
   const mine = useStore((s) => s.community.mine);
   const pressed = useStore((s) => s.community.pressed);
@@ -321,8 +355,6 @@ function Events({
   const setClub = useStore((s) => s.setClub);
   const showToast = useStore((s) => s.showToast);
   const offline = useStore((s) => s.network === "offline");
-  const [form, setForm] = useState(false);
-  const plusRef = useRef<HTMLButtonElement>(null);
   const { list } = filterEvents(locId, mine, range, cat);
 
   const closeForm = () => {
@@ -345,14 +377,13 @@ function Events({
           value={range}
           onChange={setRange}
         >
-          <button
-            ref={plusRef}
-            aria-expanded={form}
-            onClick={() => (form ? closeForm() : setForm(true))}
-            className="inline-flex h-9 shrink-0 items-center rounded-full bg-accent px-3.5 text-[13px] font-semibold text-accent-ink"
-          >
-            + Event
-          </button>
+          {inlineButton && (
+            <EventButton
+              open={form}
+              btnRef={plusRef}
+              onClick={() => (form ? closeForm() : setForm(true))}
+            />
+          )}
         </Radio>
         <Radio
           label="Category"
@@ -448,11 +479,15 @@ export function CommunityScreen({
   const listRef = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState(100);
   const [cat, setCat] = useState("All");
+  const [form, setForm] = useState(false);
+  const plusRef = useRef<HTMLButtonElement>(null);
+  const [scope, setScope] = useState({ loc: locId, i: 0 });
+  const si = scope.loc === locId ? scope.i : 0;
   const loc = CM_LOCS.find((l) => l.id === locId) ?? CM_LOCS[0]!;
-  const featuredCount = useMemo(
-    () => reportsFor(locId, (scopesFor(loc) as Scope[])[0]!).length,
-    [locId, loc],
-  );
+  const featuredCount = useMemo(() => {
+    const scopes = scopesFor(loc) as Scope[];
+    return reportsFor(locId, scopes[si] ?? scopes[0]!).length;
+  }, [locId, loc, si]);
   const eventCount = filterEvents(locId, mine, range, "All").count;
 
   return (
@@ -501,7 +536,7 @@ export function CommunityScreen({
             </div>
           </div>
         )}
-        <div className="mt-4">
+        <div className="mt-4 flex items-center justify-between gap-3">
           <Segmented
             label="Community"
             value={tab}
@@ -522,11 +557,29 @@ export function CommunityScreen({
               },
             ]}
           />
+          {isMobile && tab === "events" && (
+            <EventButton
+              open={form}
+              btnRef={plusRef}
+              onClick={() => {
+                if (form) {
+                  setForm(false);
+                  requestAnimationFrame(() => plusRef.current?.focus());
+                } else setForm(true);
+              }}
+            />
+          )}
         </div>
       </div>
       <div ref={listRef} className="mt-4 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1">
         {tab === "featured" ? (
-          <Featured key={locId} locId={locId} listRef={listRef} />
+          <Featured
+            key={locId}
+            locId={locId}
+            listRef={listRef}
+            si={si}
+            setSi={(i) => setScope({ loc: locId, i })}
+          />
         ) : (
           <Events
             key={locId}
@@ -535,6 +588,10 @@ export function CommunityScreen({
             setRange={setRange}
             cat={cat}
             setCat={setCat}
+            form={form}
+            setForm={setForm}
+            plusRef={plusRef}
+            inlineButton={!isMobile}
           />
         )}
       </div>

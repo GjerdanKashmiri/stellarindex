@@ -692,3 +692,177 @@ export const PLANS = {
   shops: { name: 'Shops', body: 'Get quote requests from observers nearby, based on gear they actually own. [FEE] per request you answer. Contact details are shared only when the observer accepts your offer.' },
   never: { title: 'Never in StellarIndex', items: ['Ads', 'Paid placement in Featured', 'Selling your data'] },
 };
+
+// ---- Journal: rigs, inventory and the optical train ----
+export type GearCat = keyof typeof J_EMPTY;
+export type RigSel = Record<GearCat, string[]>;
+type GearItem = { id: string; name: string; spec: string; ap?: number; fl?: number; efl?: number; afov?: number; sw?: number; sh?: number; px?: number; phone?: boolean; pf?: number; x?: number };
+const GEAR = J_GEAR as unknown as Record<GearCat, { label: string; single?: boolean; items: GearItem[] }>;
+export const GEAR_CATS = Object.keys(J_GEAR) as GearCat[];
+export const gearItem = (cat: GearCat, id: string) => GEAR[cat].items.find((i) => i.id === id);
+export const gearCategory = (cat: GearCat) => GEAR[cat];
+export const inventoryCount = () => GEAR_CATS.reduce((n, k) => n + GEAR[k].items.length, 0);   // 26
+export const selectedCount = (rig: RigSel) => GEAR_CATS.reduce((n, k) => n + rig[k].length, 0);
+/** “RedCat 51 + ASI533MC Pro”, “Skyliner 200P + iPhone 15 Pro”, “Skyliner 200P + 24 mm / 6 mm”, or “Empty — pick gear below”. */
+export function rigName(rig: RigSel) {
+  const tl = rig.tel[0] ? gearItem('tel', rig.tel[0]) : undefined, cm = rig.cam[0] ? gearItem('cam', rig.cam[0]) : undefined;
+  const ey = rig.eye.map((e) => (gearItem('eye', e)?.efl ?? 0) + ' mm');
+  if (!tl && !cm && !ey.length) return 'Empty — pick gear below';
+  return [tl ? shortName(tl.name) : 'No telescope', cm ? shortName(cm.name) : ey.join(' / ')].filter(Boolean).join(' + ');
+}
+/** Toggle an item in a rig. Telescopes are single-choice; everything else multi. */
+export function toggleGear(rig: RigSel, cat: GearCat, id: string): RigSel {
+  const cur = rig[cat], on = cur.includes(id);
+  return { ...rig, [cat]: GEAR[cat].single ? [id] : on ? cur.filter((x) => x !== id) : [...cur, id] };
+}
+/** Category accordion header: “Telescopes” + summary of chosen items (accent) or “None selected”. */
+export const categorySummary = (rig: RigSel, cat: GearCat) => {
+  const chosen = GEAR[cat].items.filter((i) => rig[cat].includes(i.id));
+  return { label: GEAR[cat].label, single: !!GEAR[cat].single, summary: chosen.length ? chosen.map((c) => c.name).join(', ') : 'None selected', hasChoice: chosen.length > 0 };
+};
+/** Next free rig letter for “New rig”. */
+export const nextRigId = (rigs: Record<string, RigSel>) => String.fromCharCode(65 + Object.keys(rigs).length);
+/** Optics summary card for the active rig (desktop only; mobile has no optics card). */
+export function opticsFor(rig: RigSel): { mode: string; train: string; stats: string } {
+  const first = (cat: GearCat) => (rig[cat][0] ? gearItem(cat, rig[cat][0]) : undefined);
+  const tel = first('tel'), cam = first('cam'), eye = first('eye'), bar = first('bar');
+  if (!tel?.fl || !tel.ap) return { mode: 'Optical train', train: 'Choose a telescope', stats: '—' };
+  const fl = tel.fl * (bar?.x ?? 1), fr = (fl / tel.ap).toFixed(1), name = tel.name.replace('Sky-Watcher ', '').replace('William Optics ', '');
+  if (cam?.phone) {
+    if (!eye?.efl || !eye.afov || !cam.pf || !cam.px) return { mode: 'Afocal train', train: name + ' → ' + shortName(cam.name), stats: 'Add an eyepiece — the phone shoots through it' };
+    const mag = fl / eye.efl, efl = cam.pf * mag;
+    return { mode: 'Afocal train · phone on eyepiece', train: name + ' + ' + eye.efl + ' mm → ' + shortName(cam.name),
+      stats: Math.round(mag) + '× · ' + Math.round(efl) + ' mm effective · ' + (206.265 * cam.px / efl).toFixed(2) + '″/px · TFOV ' + (eye.afov / mag).toFixed(2) + '°' };
+  }
+  if (cam?.sw && cam.sh && cam.px)
+    return { mode: 'Imaging train', train: name + (bar ? ' + ' + bar.x + '×' : '') + ' → ' + cam.name.replace(' (astro-mod)', ''),
+      stats: 'FOV ' + (57.2958 * cam.sw / fl).toFixed(2) + '° × ' + (57.2958 * cam.sh / fl).toFixed(2) + '° · ' + (206.265 * cam.px / fl).toFixed(2) + '″/px · f/' + fr };
+  if (eye?.efl && eye.afov) {
+    const mag = fl / eye.efl;
+    return { mode: 'Visual train', train: name + (bar ? ' + ' + bar.x + '×' : '') + ' + ' + eye.efl + ' mm', stats: Math.round(mag) + '× · exit pupil ' + (tel.ap / mag).toFixed(1) + ' mm · TFOV ' + (eye.afov / mag).toFixed(2) + '°' };
+  }
+  return { mode: 'Optical train', train: name, stats: tel.ap + ' mm · ' + fl + ' mm · f/' + fr + ' — add an eyepiece or camera' };
+}
+export const SEED_SESSION_RIGS = ['A', 'B'];
+export const SEED_FAVS: Record<string, boolean> = { s5: true, s4: true };
+
+// ---- Journal: sessions list (overlay on desktop, sheet on mobile) ----
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** Rows newest first; tab 'fav' keeps starred ones. `visibility` is the active session’s; `pending` adds “ · 3 to identify”. */
+export function sessionRows(tab: 'all' | 'fav', favs: Record<string, boolean>, visibility: 'private' | 'public', pending: boolean) {
+  type S = (typeof J_SESSIONS)[number] & { active?: boolean; pub?: boolean; chal?: string };
+  return (J_SESSIONS as unknown as S[]).slice().sort((a, b) => (a.date < b.date ? 1 : -1)).filter((s) => tab === 'all' || favs[s.id]).map((s) => {
+    const [, mm = '1', dd = '1'] = s.date.split('-');
+    const isPublic = s.active ? visibility === 'public' : !!s.pub;
+    return { id: s.id, day: String(Number(dd)), mon: MON3[Number(mm) - 1] ?? '', title: s.title, target: s.target, gear: s.gear,
+      tags: (isPublic ? ' · Public' : '') + (s.active && pending ? ' · 3 to identify' : ''),
+      challenge: s.chal ? 'Challenge · ' + s.chal : '', active: !!s.active, fav: !!favs[s.id] };
+  });
+}
+export const SESSIONS_COPY = { title: 'Sessions', all: 'All', fav: 'Favorites', search: 'Search target, gear or note', order: 'Newest first', inProgress: 'In progress',
+  emptyFav: 'No favorites yet — star a session to pin it here.', addFav: 'Add to favorites', removeFav: 'Remove from favorites' };
+
+// ---- Journal: network chip (offline demo → reconnect sequence) ----
+export type NetChip = 'online' | 'offline' | 'syncing' | 'done';
+export const NET_CHIP: Record<Exclude<NetChip, 'online'>, { label: string; tone: Tone; icon: string; aria: string }> = {
+  offline: { label: 'Offline · 3 images waiting', tone: 'warn', icon: 'cloud-off', aria: 'Offline — 3 images wait to be identified. Demo: click to reconnect' },
+  syncing: { label: 'Back online · identifying 3 images…', tone: 'accent', icon: 'refresh-cw', aria: 'Identifying images' },
+  done: { label: '3 images identified · note updated', tone: 'good', icon: 'check', aria: 'Images identified, note updated' },
+};
+/** Clicking the offline chip: syncing for 2.6 s, then done for 5 s, then hidden (online). */
+export const NET_TIMING = { syncingMs: 2600, doneMs: 5000 };
+export const challengeChip = (pending: boolean) => (pending ? 'Challenge · checks when online' : 'Challenge · M45');
+
+// ---- Journal: note editor toolbar (visual toggles only in the prototype) ----
+export const FORMAT_TOOLBAR: ({ id: string; label: string; icon: string } | 'sep')[] = [
+  { id: 'b', label: 'Bold', icon: 'bold' }, { id: 'i', label: 'Italic', icon: 'italic' }, { id: 'u', label: 'Underline', icon: 'underline' }, { id: 's', label: 'Strikethrough', icon: 'strikethrough' }, 'sep',
+  { id: 'ul', label: 'Bulleted list', icon: 'list' }, { id: 'ol', label: 'Numbered list', icon: 'list-ordered' }, { id: 'q', label: 'Quote', icon: 'quote' }, 'sep',
+  { id: 'ln', label: 'Insert link', icon: 'link' }, { id: 'im', label: 'Insert image', icon: 'image' }, { id: 'tg', label: 'Insert gear tags', icon: 'tag' }, { id: 'hr', label: 'Divider', icon: 'minus' }, 'sep',
+  { id: 'un', label: 'Undo', icon: 'undo-2' }, { id: 're', label: 'Redo', icon: 'redo-2' },
+];
+export const TEXT_STYLES = ['Body', 'Title', 'Heading', 'Quote'];
+export const NOTE_STATUS = '412 words · edited 23:41';
+
+// ---- Observing note (shared by Journal and Export) ----
+export const OBSERVING_NOTE = {
+  header: 'StellarIndex · Observing note', number: 'No. 06',
+  title: 'Pleiades under a waning Moon',
+  dateLine: 'Saturday, 28 November 2026 · 21:10 – 23:40 CET · Belgrade, Bortle 4 site',
+  conditions: [{ k: 'Moon', v: '80% · waning' }, { k: 'Seeing', v: '3 / 5' }, { k: 'Transparency', v: '4 / 5' }, { k: 'Temperature', v: '−1 °C' }, { k: 'Cloud', v: '12%' }],
+  gear: [{ k: 'Scope', v: 'William Optics RedCat 51' }, { k: 'Camera', v: 'ZWO ASI533MC Pro' }, { k: 'Filter', v: 'Baader UV/IR cut' }, { k: 'Focuser', v: 'ZWO EAF' }, { k: 'Guiding', v: 'ZWO 30F4 + ASI120MM Mini' }],
+  caption: 'M45 · 40 × 180 s (2 h) · gain 100 · sensor −10 °C · plate-solved',
+  captionPending: '40 × 180 s (2 h) · gain 100 · sensor −10 °C · waits for a connection to be plate-solved',
+  pendingBadge: 'Identification pending',
+  meta: [
+    { k: 'Object', v: 'M45 · Pleiades', mono: false, fromSolve: true }, { k: 'Type', v: 'Open cluster', mono: false, fromSolve: true },
+    { k: 'Constellation', v: 'Taurus', mono: false, fromSolve: true }, { k: 'RA', v: '03h 47m 24s', mono: true, fromSolve: true },
+    { k: 'Dec', v: '+24° 07′', mono: true, fromSolve: true }, { k: 'Magnitude', v: '1.6', mono: true, fromSolve: true },
+    { k: 'Size', v: '110′', mono: true, fromSolve: true }, { k: 'Distance', v: '≈ 444 ly', mono: true, fromSolve: true },
+    { k: 'Altitude', v: '64° at 21:42', mono: true, fromSolve: true }, { k: 'Camera (EXIF)', v: 'ZWO ASI533MC Pro', mono: false, fromSolve: false },
+    { k: 'Exposure (EXIF)', v: '180 s · gain 100', mono: true, fromSolve: false }, { k: 'Bortle', v: '4', mono: true, fromSolve: false },
+  ],
+  body: [
+    'The Moon rose just before eight at 80%, so I dropped the faint galaxies from tonight’s plan and went for the Pleiades — bright enough to cope with the moonlight.',
+    'Guiding settled quickly. The meridian flip around 23:00 cost about ten minutes. Merope’s nebula already shows in single 180-second subs; the blue haze around *Maia* will need far more integration.',
+  ],
+  nextTitle: 'Next time',
+  next: ['Come back near the 9 December New Moon for 4 h or more.', 'Try 120 s subs so Alcyone doesn’t saturate.', 'Shift the frame slightly east to centre Atlas and Pleione.'],
+  signature: '— Ana', footer: 'Logged with StellarIndex · Demo profile',
+};
+/** Paper variant colours (Export PDF/JPG). The screen variant uses the palette: cover / text / muted / line / accent / chip. */
+export const NOTE_PAPER = { surface: '#FFFFFF', text: '#161B26', muted: '#566074', line: '#E1E5EC', accent: '#2F5BD3', chip: '#EEF2FA' };
+/** Layout numbers by width: compact below 560 px (phone). */
+export const noteLayout = (width: number) => {
+  const compact = width < 560;
+  return { compact, pad: compact ? '24px 18px 22px' : '44px 48px 40px', title: compact ? 28 : 36, condCols: compact ? 2 : 5, cloudSpan: compact ? 2 : 1,
+    frame: compact ? width - 38 : Math.round(Math.min(360, (width - 96) * 0.5)), bodySize: compact ? 17 : 18, bodyLine: compact ? 1.65 : 1.6 };
+};
+
+// ---- Solved frame of M45 (shared by the note, Import and Export) ----
+const PF_STARS = [
+  { n: 'Alcyone', ra: 56.871, dec: 24.105, mag: 2.87 }, { n: 'Atlas', ra: 57.29, dec: 24.053, mag: 3.62 }, { n: 'Electra', ra: 56.219, dec: 24.113, mag: 3.7 },
+  { n: 'Maia', ra: 56.457, dec: 24.368, mag: 3.87 }, { n: 'Merope', ra: 56.582, dec: 23.948, mag: 4.18 }, { n: 'Taygeta', ra: 56.302, dec: 24.467, mag: 4.3 },
+  { n: 'Pleione', ra: 57.297, dec: 24.137, mag: 5.05 }, { n: 'Celaeno', ra: 56.201, dec: 24.289, mag: 5.45 }, { n: 'Asterope', ra: 56.477, dec: 24.555, mag: 5.76 },
+];
+export type FrameMode = 'clean' | 'scanning' | 'solved';
+/** Everything the solved-frame component draws, in px for a square of `size`. Star colours are photographic (keep them in Night vision and put a red multiply layer over the frame instead). */
+export function solvedFrame(o: { size: number; mode?: FrameMode; fov?: number; vignette?: boolean; starCount?: number; showRing?: boolean; showMarkers?: boolean; showLabels?: boolean; hud?: boolean; hudScale?: string }) {
+  const S = o.size, mode = o.mode ?? 'solved', fov = o.fov ?? 2.59, f = S / 640, zk = 2.59 / fov, vig = !!o.vignette;
+  const RA0 = 56.85, DEC0 = 24.12;
+  const proj = (ra: number, dec: number) => { const k = S / fov; return { x: S / 2 - (ra - RA0) * Math.cos(DEC0 * Math.PI / 180) * k, y: S / 2 - (dec - DEC0) * k }; };
+  let s = 4512; const r = () => ((s = (s * 16807) % 2147483647), (s - 1) / 2147483646);
+  const field: { x: number; y: number; d: number; o: number; c: string }[] = [];
+  for (let g = 0; field.length < (o.starCount ?? 230) && g < 2000; g++) {
+    const m = 7 + r() * 5.5, d = Math.max(0.8, (12.5 - m) * 0.55) * f, tint = r(), x = r() * S, y = r() * S;
+    if (vig && Math.hypot(x - S / 2, y - S / 2) > S * 0.43) continue;
+    field.push({ x, y, d, o: 0.35 + r() * 0.55, c: tint < 0.15 ? '#FFE2C2' : tint < 0.35 ? '#CFDCFF' : '#FFFFFF' });
+  }
+  const labelled = (n: string) => n !== 'Pleione';
+  const fs = Math.max(9, Math.round(11 * f));
+  const named = PF_STARS.map((st) => {
+    const p = proj(st.ra, st.dec), rad = Math.max(1.6, (6.6 - st.mag) * 1.25) * f;
+    const left = st.n === 'Electra' || st.n === 'Celaeno' || st.n === 'Taygeta';
+    const lx1 = left ? p.x - rad - 6 * f : p.x + rad + 6 * f, lx2 = left ? lx1 - 14 * f : lx1 + 14 * f;
+    const on = labelled(st.n) && mode === 'solved';
+    return { name: st.n, mag: st.mag.toFixed(1), cx: p.x, cy: p.y, rad, glow: rad * 2.2, ring: rad + 4 * f, lx1, lx2,
+      textX: left ? lx2 - 4 * f - (st.n.length * 6.2 + 26) * (fs / 11) : lx2 + 4 * f, textY: p.y - fs / 2,
+      marker: on && (o.showMarkers ?? true), label: on && (o.showLabels ?? true) };
+  });
+  const c = proj(56.75, 24.25), mer = proj(56.582, 23.948), mai = proj(56.457, 24.368);
+  const ringR = Math.min(0.92 * S / fov, 0.44 * S);
+  const P = (n: string) => named.find((x) => x.name === n)!;
+  const pairs: [string, string][] = [['Alcyone', 'Atlas'], ['Alcyone', 'Merope'], ['Alcyone', 'Maia'], ['Maia', 'Electra'], ['Electra', 'Merope'], ['Maia', 'Taygeta'], ['Atlas', 'Pleione']];
+  return {
+    size: S, mode, fs, vignette: vig,
+    background: 'radial-gradient(60% 60% at 48% 52%, #0B1020 0%, #05070D 70%)',
+    nebulae: [{ x: mer.x - 70 * f * zk, y: mer.y - 70 * f * zk, d: 140 * f * zk, gradient: 'radial-gradient(circle, rgba(120,150,255,0.20) 0%, rgba(120,150,255,0.06) 45%, transparent 70%)' },
+              { x: mai.x - 60 * f * zk, y: mai.y - 60 * f * zk, d: 120 * f * zk, gradient: 'radial-gradient(circle, rgba(130,160,255,0.14) 0%, rgba(130,160,255,0.04) 50%, transparent 72%)' }],
+    field, named,   // named stars: #F4F7FF disc + box-shadow 0 0 glow (rad·0.4) rgba(170,195,255,.45)
+    vignetteGradient: 'radial-gradient(circle at 50% 50%, transparent 0, transparent 44%, rgba(0,0,0,0.7) 47.5%, #000 49.5%)',
+    detect: [...named.map((n) => ({ x: n.cx - 9 * f, y: n.cy - 9 * f, w: 18 * f })), ...field.slice(0, 40).map((p) => ({ x: p.x - 5 * f, y: p.y - 5 * f, w: 10 * f }))],
+    asterism: pairs.map(([a, b]) => ({ x1: P(a).cx, y1: P(a).cy, x2: P(b).cx, y2: P(b).cy })),
+    ring: { show: mode === 'solved' && (o.showRing ?? true), cx: c.x, cy: c.y, r: ringR, badgeX: c.x, badgeY: Math.max(6, c.y - ringR - 24 * f), badge: 'M45 · Pleiades', badgeShow: mode === 'solved' && (o.showLabels ?? true) },
+    hud: { show: (o.hud ?? true) && mode !== 'clean', left: 'RA 03h 47m 24s · Dec +24° 07′', right: o.hudScale ?? '2.59° × 2.59° · 3.10″/px · N↑ E←' },
+    aria: mode === 'scanning' ? 'Star field being plate-solved: detected stars boxed, matching asterism lines drawn' : 'Solved frame of M45, the Pleiades, with the brightest members labelled',
+  };
+}

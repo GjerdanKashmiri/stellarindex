@@ -8,6 +8,15 @@ import {
   type QuoteState,
   RESET_TOAST,
   RESET_TOAST_MS,
+  J_EMPTY,
+  J_RIGS,
+  NET_TIMING,
+  SEED_FAVS,
+  SEED_SESSION_RIGS,
+  nextRigId,
+  toggleGear,
+  type GearCat,
+  type RigSel,
 } from "./stellarindex-logic";
 
 export type Palette = "polar-night" | "violet-horizon" | "teal-meridian" | "observatory-amber";
@@ -17,11 +26,13 @@ export const PALETTES: Palette[] = [
   "teal-meridian",
   "observatory-amber",
 ];
-export type NetworkState = "online" | "offline" | "syncing";
+export type NetworkState = "online" | "offline" | "syncing" | "done";
 
 const PREFS_KEY = "stellarindex:prefs";
 const COMMUNITY_KEY = "stellarindex:community";
 const PLUS_KEY = "stellarindex:plus";
+const RIGS_KEY = "stellarindex:rigs";
+const SESSION_KEY = "stellarindex:session";
 
 export function safeRead<T>(k: string): T | null {
   try {
@@ -57,6 +68,35 @@ export type Community = {
 };
 export const LOC_IDS = ["BEG", "AUS", "CDU"];
 type Plus = { trial: boolean };
+export type Rigs = {
+  rigs: Record<string, RigSel>;
+  inSession: string[];
+  activeRig: string;
+  open: GearCat[];
+};
+export type Visibility = "private" | "public";
+export type Session = {
+  visibility: Visibility;
+  favs: Record<string, boolean>;
+  sessionsTab: "all" | "fav";
+  formatToggles: string[];
+  noteTitle: string | null;
+  noteBody: (string | null)[];
+};
+const seedRigs = (): Rigs => ({
+  rigs: JSON.parse(JSON.stringify(J_RIGS)) as Record<string, RigSel>,
+  inSession: [...SEED_SESSION_RIGS],
+  activeRig: "A",
+  open: ["tel", "cam", "fil"],
+});
+const seedSession = (): Session => ({
+  visibility: "private",
+  favs: { ...SEED_FAVS },
+  sessionsTab: "all",
+  formatToggles: [],
+  noteTitle: null,
+  noteBody: [null, null],
+});
 export type Quote = { state: QuoteState; winner: string };
 const idleQuote = (): Quote => ({ state: "idle", winner: "" });
 
@@ -65,8 +105,8 @@ const seed = () => ({
   network: "online" as NetworkState,
   ui: { selectedNightKey: "", monthIndex: 0, targetIndex: 0, toast: "" } as Ui,
   // Filled by later screens.
-  rigs: {} as Record<string, unknown>,
-  session: {} as Record<string, unknown>,
+  rigs: seedRigs(),
+  session: seedSession(),
   imports: {} as Record<string, unknown>,
   community: { loc: "BEG", liked: [], pressed: [], club: false, mine: [] } as Community,
   quote: idleQuote(),
@@ -93,6 +133,19 @@ type State = ReturnType<typeof seed> & {
   setClub: (on: boolean) => void;
   postEvent: (e: CommunityEvent) => void;
   setTrial: (on: boolean) => void;
+  hydrated: boolean;
+  setActiveRig: (id: string) => void;
+  toggleRigGear: (cat: GearCat, id: string) => void;
+  removeFromSession: (id: string) => void;
+  addToSession: (id: string) => void;
+  newRig: () => void;
+  toggleCat: (cat: GearCat) => void;
+  setVisibility: (v: Visibility) => void;
+  toggleFav: (id: string) => void;
+  setSessionsTab: (t: "all" | "fav") => void;
+  toggleFormat: (id: string) => void;
+  setNote: (field: "title" | 0 | 1, text: string) => void;
+  reconnect: () => void;
 };
 
 const toggle = (list: string[], id: string) =>
@@ -101,107 +154,220 @@ const strs = (v: unknown) =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
+let netTimer: ReturnType<typeof setTimeout> | undefined;
 
-export const useStore = create<State>((set, get) => ({
-  ...seed(),
-  hydratePrefs: () => {
-    const p = safeRead<Partial<Prefs>>(PREFS_KEY);
-    if (!p) return;
-    set((s) => ({
-      prefs: {
-        palette: p.palette && PALETTES.includes(p.palette) ? p.palette : s.prefs.palette,
-        nightVision: typeof p.nightVision === "boolean" ? p.nightVision : s.prefs.nightVision,
-        alert: typeof p.alert === "boolean" ? p.alert : s.prefs.alert,
-      },
-    }));
-  },
-  hydrateExtras: () => {
-    const c = safeRead<Partial<Community>>(COMMUNITY_KEY);
-    const pl = safeRead<Partial<Plus>>(PLUS_KEY);
-    set((s) => ({
-      community: c
-        ? {
-            loc: c.loc && LOC_IDS.includes(c.loc) ? c.loc : s.community.loc,
-            liked: strs(c.liked),
-            pressed: strs(c.pressed),
-            club: c.club === true,
-            mine: Array.isArray(c.mine) ? c.mine : [],
-          }
-        : s.community,
-      plus: pl ? { trial: pl.trial === true } : s.plus,
-    }));
-  },
-  setPalette: (palette) => {
-    set((s) => ({ prefs: { ...s.prefs, palette } }));
-    safeWrite(PREFS_KEY, get().prefs);
-  },
-  setNightVision: (nightVision) => {
-    set((s) => ({ prefs: { ...s.prefs, nightVision } }));
-    safeWrite(PREFS_KEY, get().prefs);
-  },
-  setAlert: (alert) => {
-    set((s) => ({ prefs: { ...s.prefs, alert } }));
-    safeWrite(PREFS_KEY, get().prefs);
-  },
-  selectNight: (key) => {
-    if (key === get().ui.selectedNightKey) return;
-    set((s) => ({ ui: { ...s.ui, selectedNightKey: key, targetIndex: 0 }, quote: idleQuote() }));
-  },
-  setTarget: (targetIndex) => set((s) => ({ ui: { ...s.ui, targetIndex }, quote: idleQuote() })),
-  quoteAct: (a) =>
-    set((s) => {
-      const r = quoteNext(s.quote.state, a);
-      return { quote: { state: r.state, winner: r.winner ?? s.quote.winner } };
-    }),
-  setNetwork: (network) => set({ network }),
-  setUi: (patch) => set((s) => ({ ui: { ...s.ui, ...patch } })),
-  changeArea: (next) =>
-    set((s) => ({
-      ui: {
-        ...s.ui,
-        selectedNightKey: onAreaChange(next, { selectedKey: s.ui.selectedNightKey }).selectedKey,
-      },
-    })),
-  showToast: (msg, ms = RESET_TOAST_MS) => {
-    set((s) => ({ ui: { ...s.ui, toast: msg } }));
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => set((s) => ({ ui: { ...s.ui, toast: "" } })), ms);
-  },
-  setLoc: (loc) => {
-    if (!LOC_IDS.includes(loc) || loc === get().community.loc) return;
-    set((s) => ({ community: { ...s.community, loc } }));
-    safeWrite(COMMUNITY_KEY, get().community);
-  },
-  toggleLike: (id) => {
-    set((s) => ({ community: { ...s.community, liked: toggle(s.community.liked, id) } }));
-    safeWrite(COMMUNITY_KEY, get().community);
-  },
-  toggleEvent: (id) => {
-    set((s) => ({ community: { ...s.community, pressed: toggle(s.community.pressed, id) } }));
-    safeWrite(COMMUNITY_KEY, get().community);
-  },
-  setClub: (club) => {
-    set((s) => ({ community: { ...s.community, club } }));
-    safeWrite(COMMUNITY_KEY, get().community);
-  },
-  postEvent: (e) => {
-    set((s) => ({
-      community: {
-        ...s.community,
-        mine: [e, ...s.community.mine],
-        pressed: [...s.community.pressed, e.id],
-      },
-    }));
-    safeWrite(COMMUNITY_KEY, get().community);
-  },
-  setTrial: (trial) => {
-    set({ plus: { trial } });
-    safeWrite(PLUS_KEY, get().plus);
-  },
-  resetDemo: () => {
-    safeClear();
-    const network = get().network; // offline flag comes from the URL, not stored data
-    set({ ...seed(), network });
-    get().showToast(RESET_TOAST);
-  },
-}));
+function readRigs(v: Partial<Rigs> | null, base: Rigs): Rigs {
+  if (!v || !v.rigs || typeof v.rigs !== "object") return base;
+  const rigs: Record<string, RigSel> = {};
+  for (const [k, r] of Object.entries(v.rigs)) {
+    if (!/^[A-Z]$/.test(k) || !r || typeof r !== "object") continue;
+    const sel = { ...J_EMPTY } as RigSel;
+    for (const c of Object.keys(J_EMPTY) as GearCat[])
+      sel[c] = strs((r as Record<string, unknown>)[c]);
+    rigs[k] = sel;
+  }
+  if (!Object.keys(rigs).length) return base;
+  const inSession = strs(v.inSession).filter((k) => k in rigs);
+  if (!inSession.length) return base;
+  const activeRig = v.activeRig && inSession.includes(v.activeRig) ? v.activeRig : inSession[0]!;
+  const open = strs(v.open).filter((c): c is GearCat => c in J_EMPTY);
+  return { rigs, inSession, activeRig, open };
+}
+function readSession(v: Partial<Session> | null, base: Session): Session {
+  if (!v) return base;
+  const favs: Record<string, boolean> = {};
+  if (v.favs && typeof v.favs === "object")
+    for (const [k, on] of Object.entries(v.favs)) if (on === true) favs[k] = true;
+  const body = Array.isArray(v.noteBody) ? v.noteBody : [];
+  const str = (x: unknown) => (typeof x === "string" ? x : null);
+  return {
+    visibility: v.visibility === "public" ? "public" : "private",
+    favs: v.favs ? favs : base.favs,
+    sessionsTab: v.sessionsTab === "fav" ? "fav" : "all",
+    formatToggles: strs(v.formatToggles),
+    noteTitle: str(v.noteTitle),
+    noteBody: [str(body[0]), str(body[1])],
+  };
+}
+
+export const useStore = create<State>((set, get) => {
+  const rigsSet = (patch: Partial<Rigs>) => {
+    set((s) => ({ rigs: { ...s.rigs, ...patch } }));
+    safeWrite(RIGS_KEY, get().rigs);
+  };
+  const sessionSet = (patch: Partial<Session>) => {
+    set((s) => ({ session: { ...s.session, ...patch } }));
+    safeWrite(SESSION_KEY, get().session);
+  };
+  return {
+    ...seed(),
+    hydrated: false,
+    hydratePrefs: () => {
+      const p = safeRead<Partial<Prefs>>(PREFS_KEY);
+      if (!p) return;
+      set((s) => ({
+        prefs: {
+          palette: p.palette && PALETTES.includes(p.palette) ? p.palette : s.prefs.palette,
+          nightVision: typeof p.nightVision === "boolean" ? p.nightVision : s.prefs.nightVision,
+          alert: typeof p.alert === "boolean" ? p.alert : s.prefs.alert,
+        },
+      }));
+    },
+    hydrateExtras: () => {
+      const c = safeRead<Partial<Community>>(COMMUNITY_KEY);
+      const pl = safeRead<Partial<Plus>>(PLUS_KEY);
+      set((s) => ({
+        community: c
+          ? {
+              loc: c.loc && LOC_IDS.includes(c.loc) ? c.loc : s.community.loc,
+              liked: strs(c.liked),
+              pressed: strs(c.pressed),
+              club: c.club === true,
+              mine: Array.isArray(c.mine) ? c.mine : [],
+            }
+          : s.community,
+        plus: pl ? { trial: pl.trial === true } : s.plus,
+        rigs: readRigs(safeRead<Partial<Rigs>>(RIGS_KEY), s.rigs),
+        session: readSession(safeRead<Partial<Session>>(SESSION_KEY), s.session),
+        hydrated: true,
+      }));
+    },
+    setPalette: (palette) => {
+      set((s) => ({ prefs: { ...s.prefs, palette } }));
+      safeWrite(PREFS_KEY, get().prefs);
+    },
+    setNightVision: (nightVision) => {
+      set((s) => ({ prefs: { ...s.prefs, nightVision } }));
+      safeWrite(PREFS_KEY, get().prefs);
+    },
+    setAlert: (alert) => {
+      set((s) => ({ prefs: { ...s.prefs, alert } }));
+      safeWrite(PREFS_KEY, get().prefs);
+    },
+    selectNight: (key) => {
+      if (key === get().ui.selectedNightKey) return;
+      set((s) => ({ ui: { ...s.ui, selectedNightKey: key, targetIndex: 0 }, quote: idleQuote() }));
+    },
+    setTarget: (targetIndex) => set((s) => ({ ui: { ...s.ui, targetIndex }, quote: idleQuote() })),
+    quoteAct: (a) =>
+      set((s) => {
+        const r = quoteNext(s.quote.state, a);
+        return { quote: { state: r.state, winner: r.winner ?? s.quote.winner } };
+      }),
+    setNetwork: (network) => set({ network }),
+    setUi: (patch) => set((s) => ({ ui: { ...s.ui, ...patch } })),
+    changeArea: (next) =>
+      set((s) => ({
+        ui: {
+          ...s.ui,
+          selectedNightKey: onAreaChange(next, { selectedKey: s.ui.selectedNightKey }).selectedKey,
+        },
+      })),
+    showToast: (msg, ms = RESET_TOAST_MS) => {
+      set((s) => ({ ui: { ...s.ui, toast: msg } }));
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => set((s) => ({ ui: { ...s.ui, toast: "" } })), ms);
+    },
+    setLoc: (loc) => {
+      if (!LOC_IDS.includes(loc) || loc === get().community.loc) return;
+      set((s) => ({ community: { ...s.community, loc } }));
+      safeWrite(COMMUNITY_KEY, get().community);
+    },
+    toggleLike: (id) => {
+      set((s) => ({ community: { ...s.community, liked: toggle(s.community.liked, id) } }));
+      safeWrite(COMMUNITY_KEY, get().community);
+    },
+    toggleEvent: (id) => {
+      set((s) => ({ community: { ...s.community, pressed: toggle(s.community.pressed, id) } }));
+      safeWrite(COMMUNITY_KEY, get().community);
+    },
+    setClub: (club) => {
+      set((s) => ({ community: { ...s.community, club } }));
+      safeWrite(COMMUNITY_KEY, get().community);
+    },
+    postEvent: (e) => {
+      set((s) => ({
+        community: {
+          ...s.community,
+          mine: [e, ...s.community.mine],
+          pressed: [...s.community.pressed, e.id],
+        },
+      }));
+      safeWrite(COMMUNITY_KEY, get().community);
+    },
+    setTrial: (trial) => {
+      set({ plus: { trial } });
+      safeWrite(PLUS_KEY, get().plus);
+    },
+    setActiveRig: (activeRig) => {
+      if (!get().rigs.inSession.includes(activeRig)) return;
+      rigsSet({ activeRig });
+    },
+    toggleRigGear: (cat, id) => {
+      const r = get().rigs;
+      const cur = r.rigs[r.activeRig];
+      if (cur) rigsSet({ rigs: { ...r.rigs, [r.activeRig]: toggleGear(cur, cat, id) } });
+    },
+    removeFromSession: (id) => {
+      const r = get().rigs;
+      if (r.inSession.length <= 1) return;
+      const inSession = r.inSession.filter((x) => x !== id);
+      rigsSet({ inSession, activeRig: r.activeRig === id ? inSession[0]! : r.activeRig });
+    },
+    addToSession: (id) => {
+      const r = get().rigs;
+      if (!(id in r.rigs)) return;
+      rigsSet({
+        inSession: r.inSession.includes(id) ? r.inSession : [...r.inSession, id],
+        activeRig: id,
+      });
+    },
+    newRig: () => {
+      const r = get().rigs;
+      const id = nextRigId(r.rigs);
+      rigsSet({
+        rigs: { ...r.rigs, [id]: { ...J_EMPTY } as RigSel },
+        inSession: [...r.inSession, id],
+        activeRig: id,
+        open: r.open.includes("tel") ? r.open : ["tel", ...r.open],
+      });
+    },
+    toggleCat: (cat) => {
+      const o = get().rigs.open;
+      rigsSet({ open: o.includes(cat) ? o.filter((c) => c !== cat) : [...o, cat] });
+    },
+    setVisibility: (visibility) => sessionSet({ visibility }),
+    toggleFav: (id) => {
+      const favs = { ...get().session.favs };
+      if (favs[id]) delete favs[id];
+      else favs[id] = true;
+      sessionSet({ favs });
+    },
+    setSessionsTab: (sessionsTab) => sessionSet({ sessionsTab }),
+    toggleFormat: (id) => sessionSet({ formatToggles: toggle(get().session.formatToggles, id) }),
+    setNote: (field, text) => {
+      const s = get().session;
+      if (field === "title") sessionSet({ noteTitle: text });
+      else {
+        const noteBody = [...s.noteBody];
+        noteBody[field] = text;
+        sessionSet({ noteBody });
+      }
+    },
+    reconnect: () => {
+      if (get().network !== "offline") return;
+      if (netTimer) clearTimeout(netTimer);
+      set({ network: "syncing" });
+      netTimer = setTimeout(() => {
+        set({ network: "done" });
+        netTimer = setTimeout(() => set({ network: "online" }), NET_TIMING.doneMs);
+      }, NET_TIMING.syncingMs);
+    },
+    resetDemo: () => {
+      safeClear();
+      const network = get().network; // offline flag comes from the URL, not stored data
+      set({ ...seed(), network, hydrated: true });
+      get().showToast(RESET_TOAST);
+    },
+  };
+});
