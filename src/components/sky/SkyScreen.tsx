@@ -31,7 +31,7 @@ function MobilePager({ cards }: { cards: ReturnType<typeof conditionCards> }) {
         onScroll={(e) =>
           setPage(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))
         }
-        className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
+        className="flex snap-x snap-mandatory items-start overflow-x-auto [scrollbar-width:none]"
         aria-label="Conditions"
       >
         {PAGES.map((p, i) => (

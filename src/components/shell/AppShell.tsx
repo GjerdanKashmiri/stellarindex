@@ -23,17 +23,19 @@ const areaFor = (path: string): Area | null =>
 function useAppEffects(area: Area | null) {
   const { palette, nightVision } = useStore((s) => s.prefs);
   const hydratePrefs = useStore((s) => s.hydratePrefs);
+  const hydrateExtras = useStore((s) => s.hydrateExtras);
   const setNetwork = useStore((s) => s.setNetwork);
   const changeArea = useStore((s) => s.changeArea);
 
   useEffect(() => {
     hydratePrefs();
+    hydrateExtras();
     try {
       if (new URLSearchParams(window.location.search).get("offline") === "1") setNetwork("offline");
     } catch {
       /* ignore */
     }
-  }, [hydratePrefs, setNetwork]);
+  }, [hydratePrefs, hydrateExtras, setNetwork]);
 
   useEffect(() => {
     const html = document.documentElement;
@@ -51,6 +53,7 @@ function Rail({ area }: { area: Area }) {
   const nightVision = useStore((s) => s.prefs.nightVision);
   const setNightVision = useStore((s) => s.setNightVision);
   const resetDemo = useStore((s) => s.resetDemo);
+  const trial = useStore((s) => s.plus.trial);
 
   return (
     <nav
@@ -99,7 +102,7 @@ function Rail({ area }: { area: Area }) {
           className="flex min-h-11 flex-col items-center gap-1 text-muted transition hover:brightness-125"
         >
           <span className="rounded-full border border-accent bg-accent-soft px-2 py-px text-[11px] font-semibold text-accent">
-            Plus
+            {trial ? "Plus ✓" : "Plus"}
           </span>
           <span className="text-[11px] font-semibold">Plans</span>
         </Link>

@@ -633,3 +633,62 @@ export function quoteNext(state: QuoteState, action: QuoteAction): { state: Quot
   };
   return { state: go[state][action] ?? state };
 }
+
+// ---- Community (route /community) ----
+export type CommunityEvent = (typeof CM_EVENTS)['BEG'][number] & { mine?: boolean };
+export const CM_COPY = {
+  title: 'Community', subline: 'Public sessions and events from observers like you',
+  offline: { title: 'You’re offline · saved at 18:40', body: 'Showing the sessions and events loaded last time. Appreciations, follows and new events are sent when you’re back online.' },
+  catchesLabel: 'Best catches', catches: ['Sofia R. · M1', 'Zhang H. · M1', 'Kate S. · M45'],
+  challengeTiers: [{ tier: 'Easy', name: 'M45 · Pleiades', count: '1,284 caught' }, { tier: 'Hard', name: 'M1 · Crab Nebula', count: '342 caught' }],
+  footnote: 'Only public sessions are ranked. Your sessions stay private until you switch them to Public in the journal.',
+  club: { title: 'Organizing for a club?', body: 'Club tools are free: event page, RSVPs, attendee list and QR check-in at the door. If you sell tickets, there’s a small fee per ticket — free events stay free.', button: 'Set up club tools', on: '✓ Club tools on for Belgrade Sky Club — event page, RSVPs and QR check-in are ready. Ticket fees apply only to paid events.' },
+  empty: 'Nothing in this range yet — widen the distance, or post the first event.',
+  form: { title: 'New event', fields: ['Title', 'Category', 'When', 'Where', 'Description'], wherePlaceholder: 'Place, or “Online”', post: 'Post event', cancel: 'Cancel' },
+};
+/** “Top 50 public sessions · Europe · this month” */
+export const featuredHeading = (count: number, scopeLabel: string) => 'Top ' + count + ' public sessions · ' + scopeLabel + ' · this month';
+/** “Show 10 more · 10 of 50” (undefined when everything is shown) */
+export const moreLabel = (shown: number, total: number) => (shown >= total ? undefined : 'Show ' + Math.min(10, total - shown) + ' more · ' + shown + ' of ' + total);
+/** Appreciation count with the user’s own +1, formatted “2,480”. */
+export const likesLabel = (likes: number, liked: boolean) => (likes + (liked ? 1 : 0)).toLocaleString('en-US');
+/** Rank colour token: ranks 1–3 in warn, the rest accent. */
+export const rankTone = (rank: number): Tone => (rank <= 3 ? 'warn' : 'accent');
+
+/** Everything an event card shows, given whether the user pressed its button. */
+export function eventCard(e: CommunityEvent, on: boolean) {
+  const disc = e.cat === 'Discussion', n = e.going + (on ? 1 : 0);
+  const price = 'price' in e ? (e as { price?: string }).price : undefined, left = 'left' in e ? (e as { left?: number }).left : undefined;
+  return {
+    id: e.id, title: e.title, cat: e.cat, when: e.when, desc: e.desc, org: e.org,
+    catTone: (disc ? 'accent2' : 'accent') as Tone, catFilled: !disc,
+    where: (e.km === null ? 'Online' : e.where + ' · ' + (e.km === 0 ? 'near you' : e.km + ' km')) + ' · by ' + e.org,   // “Fruška Gora · 62 km · by …”, “Online · by …”
+    button: price ? (on ? '✓ Ticket bought' : 'Get ticket · ' + price) : disc ? (on ? 'Following' : 'Follow') : on ? '✓ Interested' : 'Interested',
+    pressed: on,
+    countLine: 'replies' in e && e.replies ? n + ' replies' : price ? n + ' going · ' + ((left ?? 0) - (on ? 1 : 0)) + ' places left · ticket includes QR check-in' : n + (e.mine ? ' going · posted by you' : ' going'),
+  };
+}
+/** Local events within the range (0 = any), online always; then the category. User-posted events first. Returns the list and the tab count (in range, all categories). */
+export function filterEvents(locId: string, mine: CommunityEvent[], range: number, cat: string) {
+  const all: CommunityEvent[] = [...mine, ...(((CM_EVENTS as unknown as Record<string, CommunityEvent[] | undefined>)[locId]) ?? [])];
+  const inRange = all.filter((e) => eventInRange(e, range));
+  return { list: inRange.filter((e) => cat === 'All' || e.cat === cat), count: inRange.length };
+}
+/** The new-event form → an event. Empty or “online” Where = online; no date = “Date to be set”. Post stays disabled until Title has text. */
+export function draftToEvent(d: { title: string; cat: string; when: string; where: string; desc: string }, id: string): CommunityEvent {
+  const online = !d.where.trim() || d.where.trim().toLowerCase() === 'online';
+  return { id, title: d.title.trim(), cat: d.cat, org: 'You', when: d.when.trim() || 'Date to be set', where: online ? 'Online' : d.where.trim(),
+    km: online ? null : 0, going: 0, mine: true, desc: d.desc.trim() || 'No description yet.', ...(d.cat === 'Discussion' ? { replies: true } : {}) } as CommunityEvent;
+}
+export const RANGE_LABEL = (r: number) => (r === 0 ? 'Any distance' : r + ' km');
+
+// ---- Plans (route /plans) ----
+export const PLANS = {
+  title: 'Plans', subline: 'Your journal, gear and sessions are free forever. Plus pays for the parts that run on our servers.',
+  free: { name: 'Free', price: 'forever', items: ['Observing journal and notes — every session stays on your device, forever', 'Gear inventory and rigs', 'Identification on your device for bright, well-known objects', 'Sky calendar, Moon and forecast', 'Community, events and the nightly challenge', 'Export to PDF, Markdown, image and Reddit', 'Quote requests to shops'] },
+  plus: { name: 'Plus', price: '[PRICE] / month · [PRICE] / year', lead: 'Everything in Free, plus:', items: ['Deep solve in the cloud — faint targets, small fields, phone shots', 'Cloud backup and sync — unlimited history on every device', 'Clear-sky alerts for home and your saved sites', 'Pro export — high resolution, no watermark, layout templates'],
+    trial: 'Try Plus free for 14 days', trialOn: '✓ Plus trial active (demo) — deep solve, sync, alerts and Pro export are on.', note: 'Cancel any time. Your sessions stay on your device if you do.' },
+  clubs: { name: 'Clubs & organizers', body: 'Club tools are free — event page, RSVPs, attendee list and QR check-in. Selling tickets for a star party or workshop costs [FEE] per ticket. Free events stay free.' },
+  shops: { name: 'Shops', body: 'Get quote requests from observers nearby, based on gear they actually own. [FEE] per request you answer. Contact details are shared only when the observer accepts your offer.' },
+  never: { title: 'Never in StellarIndex', items: ['Ads', 'Paid placement in Featured', 'Selling your data'] },
+};

@@ -9,6 +9,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import { ArrowUp, CloudOff } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useStore } from "@/lib/store";
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { pill?: boolean };
 
@@ -157,6 +158,7 @@ export function Card({
 }
 
 export function PlusBadge({ className }: { className?: string }) {
+  const trial = useStore((s) => s.plus.trial);
   return (
     <Link
       to="/plans"
@@ -165,7 +167,7 @@ export function PlusBadge({ className }: { className?: string }) {
         className,
       )}
     >
-      Plus
+      {trial ? "Plus ✓" : "Plus"}
     </Link>
   );
 }

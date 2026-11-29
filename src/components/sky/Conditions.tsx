@@ -15,7 +15,9 @@ export function ConditionCard({ kind, cards }: { kind: CardKind; cards: Cards })
     return (
       <section className={box} aria-label="Clouds">
         <p className="text-[12px] text-muted">Clouds</p>
-        <p className="mt-1 font-display text-[30px] leading-none">{c.value}</p>
+        <p className="mt-1 font-display text-[30px] leading-none tracking-[-0.02em] tabular-nums">
+          {String(c.value).replace(/\s+%/, "%")}
+        </p>
         <div className="mt-3 h-1 rounded-full bg-line">
           <div
             className="h-full rounded-full"
@@ -81,6 +83,7 @@ export function ConditionCard({ kind, cards }: { kind: CardKind; cards: Cards })
 export function AlertCard() {
   const on = useStore((s) => s.prefs.alert);
   const setAlert = useStore((s) => s.setAlert);
+  const trial = useStore((s) => s.plus.trial);
   return (
     <section className="glass rounded-[18px] border border-line p-3.5">
       <div className="flex items-center gap-2.5">
@@ -89,7 +92,12 @@ export function AlertCard() {
         <PlusBadge />
         <Switch checked={on} onChange={setAlert} label="Clear-sky alert" />
       </div>
-      {on && <p className="mt-2 text-[12px] text-muted">{CLEAR_SKY_ALERT_NOTE}</p>}
+      {on && (
+        <p className="mt-2 text-[12px] text-muted">
+          {CLEAR_SKY_ALERT_NOTE}
+          {trial && " · Plus trial"}
+        </p>
+      )}
     </section>
   );
 }

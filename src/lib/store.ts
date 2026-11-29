@@ -3,6 +3,7 @@ import {
   onAreaChange,
   quoteNext,
   type Area,
+  type CommunityEvent,
   type QuoteAction,
   type QuoteState,
   RESET_TOAST,
@@ -19,6 +20,8 @@ export const PALETTES: Palette[] = [
 export type NetworkState = "online" | "offline" | "syncing";
 
 const PREFS_KEY = "stellarindex:prefs";
+const COMMUNITY_KEY = "stellarindex:community";
+const PLUS_KEY = "stellarindex:plus";
 
 export function safeRead<T>(k: string): T | null {
   try {
@@ -45,6 +48,15 @@ function safeClear() {
 
 type Prefs = { palette: Palette; nightVision: boolean; alert: boolean };
 type Ui = { selectedNightKey: string; monthIndex: number; targetIndex: number; toast: string };
+export type Community = {
+  loc: string;
+  liked: string[];
+  pressed: string[];
+  club: boolean;
+  mine: CommunityEvent[];
+};
+export const LOC_IDS = ["BEG", "AUS", "CDU"];
+type Plus = { trial: boolean };
 export type Quote = { state: QuoteState; winner: string };
 const idleQuote = (): Quote => ({ state: "idle", winner: "" });
 
@@ -56,13 +68,14 @@ const seed = () => ({
   rigs: {} as Record<string, unknown>,
   session: {} as Record<string, unknown>,
   imports: {} as Record<string, unknown>,
-  community: {} as Record<string, unknown>,
+  community: { loc: "BEG", liked: [], pressed: [], club: false, mine: [] } as Community,
   quote: idleQuote(),
-  plus: {} as Record<string, unknown>,
+  plus: { trial: false } as Plus,
 });
 
 type State = ReturnType<typeof seed> & {
   hydratePrefs: () => void;
+  hydrateExtras: () => void;
   setPalette: (p: Palette) => void;
   setNightVision: (on: boolean) => void;
   setNetwork: (n: NetworkState) => void;
@@ -74,7 +87,18 @@ type State = ReturnType<typeof seed> & {
   changeArea: (next: Area) => void;
   showToast: (msg: string, ms?: number) => void;
   resetDemo: () => void;
+  setLoc: (loc: string) => void;
+  toggleLike: (id: string) => void;
+  toggleEvent: (id: string) => void;
+  setClub: (on: boolean) => void;
+  postEvent: (e: CommunityEvent) => void;
+  setTrial: (on: boolean) => void;
 };
+
+const toggle = (list: string[], id: string) =>
+  list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+const strs = (v: unknown) =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -89,6 +113,22 @@ export const useStore = create<State>((set, get) => ({
         nightVision: typeof p.nightVision === "boolean" ? p.nightVision : s.prefs.nightVision,
         alert: typeof p.alert === "boolean" ? p.alert : s.prefs.alert,
       },
+    }));
+  },
+  hydrateExtras: () => {
+    const c = safeRead<Partial<Community>>(COMMUNITY_KEY);
+    const pl = safeRead<Partial<Plus>>(PLUS_KEY);
+    set((s) => ({
+      community: c
+        ? {
+            loc: c.loc && LOC_IDS.includes(c.loc) ? c.loc : s.community.loc,
+            liked: strs(c.liked),
+            pressed: strs(c.pressed),
+            club: c.club === true,
+            mine: Array.isArray(c.mine) ? c.mine : [],
+          }
+        : s.community,
+      plus: pl ? { trial: pl.trial === true } : s.plus,
     }));
   },
   setPalette: (palette) => {
@@ -126,6 +166,37 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({ ui: { ...s.ui, toast: msg } }));
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => set((s) => ({ ui: { ...s.ui, toast: "" } })), ms);
+  },
+  setLoc: (loc) => {
+    if (!LOC_IDS.includes(loc) || loc === get().community.loc) return;
+    set((s) => ({ community: { ...s.community, loc } }));
+    safeWrite(COMMUNITY_KEY, get().community);
+  },
+  toggleLike: (id) => {
+    set((s) => ({ community: { ...s.community, liked: toggle(s.community.liked, id) } }));
+    safeWrite(COMMUNITY_KEY, get().community);
+  },
+  toggleEvent: (id) => {
+    set((s) => ({ community: { ...s.community, pressed: toggle(s.community.pressed, id) } }));
+    safeWrite(COMMUNITY_KEY, get().community);
+  },
+  setClub: (club) => {
+    set((s) => ({ community: { ...s.community, club } }));
+    safeWrite(COMMUNITY_KEY, get().community);
+  },
+  postEvent: (e) => {
+    set((s) => ({
+      community: {
+        ...s.community,
+        mine: [e, ...s.community.mine],
+        pressed: [...s.community.pressed, e.id],
+      },
+    }));
+    safeWrite(COMMUNITY_KEY, get().community);
+  },
+  setTrial: (trial) => {
+    set({ plus: { trial } });
+    safeWrite(PLUS_KEY, get().plus);
   },
   resetDemo: () => {
     safeClear();

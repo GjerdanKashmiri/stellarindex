@@ -40,3 +40,4 @@ use the editor.
 - State lives in Zustand (src/lib/store.ts); only prefs persist to localStorage via try/catch helpers, read after mount. Why: avoids SSR hydration mismatch and storage failures.
 - Theme tokens are the spec's CSS variables in src/styles.css, palette via html[data-palette], night vision via html[data-night-vision="true"] which overrides palettes. Why: one dark theme in five palettes.
 - Shared primitives live in src/components/ui/stellar.tsx; shell (rail, tab bar, SkyBackground, toast) in src/components/shell. Why: later prompts build screens on them.
+- Community tab and location live in the URL (`/community?tab=events&loc=AUS`, validated by src/lib/community-search.ts); location, likes, pressed events, club tools, posted events and the Plus trial persist via store slices `community` / `plus`. Why: deep links plus demo state that survives reloads.

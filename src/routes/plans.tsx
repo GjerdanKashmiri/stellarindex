@@ -1,13 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TaskScreen } from "@/components/shell/PageHeader";
+import { PlansScreen } from "@/components/plans/PlansScreen";
 
 export const Route = createFileRoute("/plans")({
   head: () => ({
     meta: [
       { title: "Plans · StellarIndex" },
-      { name: "description", content: "Free, Plus, clubs and shops" },
+      {
+        name: "description",
+        content:
+          "Your journal, gear and sessions are free forever. Plus pays for the parts that run on our servers.",
+      },
       { property: "og:title", content: "Plans · StellarIndex" },
-      { property: "og:description", content: "Free, Plus, clubs and shops" },
+      {
+        property: "og:description",
+        content:
+          "Your journal, gear and sessions are free forever. Plus pays for the parts that run on our servers.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -16,5 +24,5 @@ export const Route = createFileRoute("/plans")({
 });
 
 function Page() {
-  return <TaskScreen title="Plans" subline="Free, Plus, clubs and shops" back="/" />;
+  return <PlansScreen />;
 }
