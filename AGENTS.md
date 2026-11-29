@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## StellarIndex rules
+- Clickable front-end prototype: all data from src/lib/stellarindex-logic.ts, no backend, auth or network calls. Why: spec requires a browser-only demo.
+- src/lib/stellarindex-logic.ts is vendored unchanged except a `// @ts-nocheck` header line. Why: it is the spec's source of truth and fails the strict index flags.
+- Routing uses TanStack Router file routes (spec said React Router). Why: the stack's router is fixed.
+- State lives in Zustand (src/lib/store.ts); only prefs persist to localStorage via try/catch helpers, read after mount. Why: avoids SSR hydration mismatch and storage failures.
+- Theme tokens are the spec's CSS variables in src/styles.css, palette via html[data-palette], night vision via html[data-night-vision="true"] which overrides palettes. Why: one dark theme in five palettes.
+- Shared primitives live in src/components/ui/stellar.tsx; shell (rail, tab bar, SkyBackground, toast) in src/components/shell. Why: later prompts build screens on them.
