@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowUp, CloudOff } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -31,14 +38,20 @@ export function SecondaryButton({ className, pill, ...p }: BtnProps) {
   );
 }
 
-export function Pill({ selected, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { selected?: boolean }) {
+export function Pill({
+  selected,
+  className,
+  ...p
+}: ButtonHTMLAttributes<HTMLButtonElement> & { selected?: boolean }) {
   return (
     <button
       aria-pressed={selected}
       {...p}
       className={cn(
         "inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13px] transition",
-        selected ? "border-accent bg-accent-soft text-text" : "border-line text-muted hover:text-text",
+        selected
+          ? "border-accent bg-accent-soft text-text"
+          : "border-line text-muted hover:text-text",
         className,
       )}
     />
@@ -59,7 +72,11 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <div role={role === "tab" ? "tablist" : "radiogroup"} aria-label={label} className="inline-flex rounded-full bg-raised p-1">
+    <div
+      role={role === "tab" ? "tablist" : "radiogroup"}
+      aria-label={label}
+      className="inline-flex rounded-full bg-raised p-1"
+    >
       {options.map((o) => {
         const sel = o.id === value;
         return (
@@ -76,7 +93,9 @@ export function Segmented<T extends string>({
           >
             {o.label}
             {o.count !== undefined && (
-              <span className="rounded-full bg-chip px-1.5 text-[11px] font-semibold text-accent">{o.count}</span>
+              <span className="rounded-full bg-chip px-1.5 text-[11px] font-semibold text-accent">
+                {o.count}
+              </span>
             )}
           </button>
         );
@@ -119,9 +138,21 @@ export function Switch({
   );
 }
 
-export function Card({ className, raised, children }: { className?: string; raised?: boolean; children?: ReactNode }) {
+export function Card({
+  className,
+  raised,
+  children,
+}: {
+  className?: string;
+  raised?: boolean;
+  children?: ReactNode;
+}) {
   return (
-    <div className={cn("rounded-2xl border border-line", raised ? "bg-raised" : "glass", className)}>{children}</div>
+    <div
+      className={cn("rounded-2xl border border-line", raised ? "bg-raised" : "glass", className)}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -168,7 +199,15 @@ export function BackToTop({ container }: { container?: RefObject<HTMLElement | n
   );
 }
 
-function Overlay({ onClose, children, kind }: { onClose: () => void; children: ReactNode; kind: "drawer" | "sheet" }) {
+function Overlay({
+  onClose,
+  children,
+  kind,
+}: {
+  onClose: () => void;
+  children: ReactNode;
+  kind: "drawer" | "sheet";
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -185,14 +224,27 @@ function Overlay({ onClose, children, kind }: { onClose: () => void; children: R
         aria-label="Close"
         tabIndex={-1}
         onClick={onClose}
-        className={cn("si-fade absolute inset-0 cursor-default", kind === "drawer" ? "bg-black/40" : "bg-black/45")}
+        className={cn(
+          "si-fade absolute inset-0 cursor-default",
+          kind === "drawer" ? "bg-black/40" : "bg-black/45",
+        )}
       />
       {children}
     </div>
   );
 }
 
-export function SideDrawer({ open, onClose, label, children }: { open: boolean; onClose: () => void; label: string; children: ReactNode }) {
+export function SideDrawer({
+  open,
+  onClose,
+  label,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  label: string;
+  children: ReactNode;
+}) {
   if (!open) return null;
   return (
     <Overlay onClose={onClose} kind="drawer">
@@ -208,7 +260,17 @@ export function SideDrawer({ open, onClose, label, children }: { open: boolean; 
   );
 }
 
-export function BottomSheet({ open, onClose, label, children }: { open: boolean; onClose: () => void; label: string; children: ReactNode }) {
+export function BottomSheet({
+  open,
+  onClose,
+  label,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  label: string;
+  children: ReactNode;
+}) {
   if (!open) return null;
   return (
     <Overlay onClose={onClose} kind="sheet">
@@ -218,7 +280,13 @@ export function BottomSheet({ open, onClose, label, children }: { open: boolean;
         tabIndex={-1}
         className="si-sheet absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-[26px] bg-solid px-4 pt-3 pb-6"
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line2" />
+        <button
+          aria-label="Close sheet"
+          onClick={onClose}
+          className="mx-auto mb-1 flex h-6 w-16 items-start justify-center pt-1"
+        >
+          <span className="h-1 w-10 rounded-full bg-line2" />
+        </button>
         {children}
       </div>
     </Overlay>

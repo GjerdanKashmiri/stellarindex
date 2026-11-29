@@ -1,17 +1,24 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { BookOpen, Moon, RotateCcw, Users, CircleDot, type LucideIcon } from "lucide-react";
-import { NAV_ITEMS, RAIL_FOOTER, navState, type Area } from "@/lib/stellarindex-logic";
+import { NAV_ITEMS, navState, type Area } from "@/lib/stellarindex-logic";
 import { useStore } from "@/lib/store";
 import { Switch } from "@/components/ui/stellar";
 import { SkyBackground } from "./SkyBackground";
+import { AvatarMenu } from "./AvatarMenu";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<string, LucideIcon> = { moon: Moon, "book-open": BookOpen, users: Users };
 const TASK_ROUTES = ["/import", "/export", "/plans"];
 
 const areaFor = (path: string): Area | null =>
-  path === "/" ? "sky" : path.startsWith("/journal") ? "journal" : path.startsWith("/community") ? "community" : null;
+  path === "/"
+    ? "sky"
+    : path.startsWith("/journal")
+      ? "journal"
+      : path.startsWith("/community")
+        ? "community"
+        : null;
 
 function useAppEffects(area: Area | null) {
   const { palette, nightVision } = useStore((s) => s.prefs);
@@ -44,7 +51,6 @@ function Rail({ area }: { area: Area }) {
   const nightVision = useStore((s) => s.prefs.nightVision);
   const setNightVision = useStore((s) => s.setNightVision);
   const resetDemo = useStore((s) => s.resetDemo);
-  const avatar = RAIL_FOOTER.find((f) => f.id === "avatar");
 
   return (
     <nav
@@ -72,7 +78,12 @@ function Rail({ area }: { area: Area }) {
                   st.active ? "text-text" : "text-muted",
                 )}
               >
-                <span className={cn("flex h-8 w-[52px] items-center justify-center rounded-full", st.active && "bg-accent-soft")}>
+                <span
+                  className={cn(
+                    "flex h-8 w-[52px] items-center justify-center rounded-full",
+                    st.active && "bg-accent-soft",
+                  )}
+                >
                   <Icon size={20} strokeWidth={1.8} />
                 </span>
                 <span className="text-[11px] font-semibold">{item.label}</span>
@@ -83,8 +94,13 @@ function Rail({ area }: { area: Area }) {
       </ul>
 
       <div className="mt-auto flex flex-col items-center gap-5">
-        <Link to="/plans" className="flex min-h-11 flex-col items-center gap-1 text-muted transition hover:brightness-125">
-          <span className="rounded-full border border-accent bg-accent-soft px-2 py-px text-[11px] font-semibold text-accent">Plus</span>
+        <Link
+          to="/plans"
+          className="flex min-h-11 flex-col items-center gap-1 text-muted transition hover:brightness-125"
+        >
+          <span className="rounded-full border border-accent bg-accent-soft px-2 py-px text-[11px] font-semibold text-accent">
+            Plus
+          </span>
           <span className="text-[11px] font-semibold">Plans</span>
         </Link>
         <div className="flex flex-col items-center gap-1.5 text-muted">
@@ -102,12 +118,7 @@ function Rail({ area }: { area: Area }) {
             <span className="text-[11px] font-semibold">Reset</span>
           </button>
         )}
-        <span
-          title={avatar?.title}
-          className="flex size-9 items-center justify-center rounded-full bg-accent-soft text-[13px] font-semibold text-accent"
-        >
-          {avatar?.label}
-        </span>
+        <AvatarMenu placement="rail" />
       </div>
     </nav>
   );
@@ -127,7 +138,10 @@ function TabBar({ area }: { area: Area }) {
             key={item.id}
             to={item.route}
             aria-current={st.ariaCurrent as "page" | undefined}
-            className={cn("flex min-h-11 min-w-20 flex-col items-center gap-1", st.active ? "text-accent" : "text-muted")}
+            className={cn(
+              "flex min-h-11 min-w-20 flex-col items-center gap-1",
+              st.active ? "text-accent" : "text-muted",
+            )}
           >
             <Icon size={22} strokeWidth={1.8} />
             <span className="text-[11px] font-semibold">{item.label}</span>
@@ -141,9 +155,14 @@ function TabBar({ area }: { area: Area }) {
 function Toast() {
   const toast = useStore((s) => s.ui.toast);
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex justify-center px-4 md:bottom-8">
+    <div
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex justify-center px-4 md:bottom-8"
+    >
       {toast && (
-        <div className="si-fade rounded-full border border-line2 bg-solid px-4 py-2.5 text-[13px] text-text shadow-xl">{toast}</div>
+        <div className="si-fade rounded-full border border-line2 bg-solid px-4 py-2.5 text-[13px] text-text shadow-xl">
+          {toast}
+        </div>
       )}
     </div>
   );

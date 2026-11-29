@@ -1,7 +1,14 @@
 import { ST_CLS, ST_LEN, ST_SEG } from "@/lib/stellarindex-logic";
 
 export type Star = { r: number; a: number; cls: number; col: number };
-export type TrailPath = { key: string; d: string; col: number; width: number; opacity: number; head: boolean };
+export type TrailPath = {
+  key: string;
+  d: string;
+  col: number;
+  width: number;
+  opacity: number;
+  head: boolean;
+};
 
 const C = 1600;
 
@@ -20,7 +27,8 @@ export function buildStars(): Star[] {
   return stars;
 }
 
-const pt = (r: number, a: number) => `${(C + r * Math.cos(a)).toFixed(2)} ${(C + r * Math.sin(a)).toFixed(2)}`;
+const pt = (r: number, a: number) =>
+  `${(C + r * Math.cos(a)).toFixed(2)} ${(C + r * Math.sin(a)).toFixed(2)}`;
 
 export function buildPaths(stars: Star[]): TrailPath[] {
   const groups = new Map<string, TrailPath>();
@@ -36,11 +44,17 @@ export function buildPaths(stars: Star[]): TrailPath[] {
       const a1 = st.a + ST_LEN * (1 - (k + 1) / 3);
       const r = st.r.toFixed(2);
       add(`t${st.cls}-${st.col}-${k}`, `M${pt(st.r, a0)}A${r} ${r} 0 0 0 ${pt(st.r, a1)}`, {
-        col: st.col, width: c.w, opacity: c.o * ST_SEG[k]!, head: false,
+        col: st.col,
+        width: c.w,
+        opacity: c.o * ST_SEG[k]!,
+        head: false,
       });
     }
     add(`h${st.cls}-${st.col}`, `M${pt(st.r, st.a)}h0.01`, {
-      col: st.col, width: c.w * 2.1, opacity: Math.min(1, c.o + 0.25), head: true,
+      col: st.col,
+      width: c.w * 2.1,
+      opacity: Math.min(1, c.o + 0.25),
+      head: true,
     });
   }
   return [...groups.values()];

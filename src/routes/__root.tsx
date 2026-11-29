@@ -83,9 +83,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "StellarIndex" },
-      { name: "description", content: "An observing notebook for amateur astronomers: plan the night, log the session, identify images and share." },
-            { property: "og:title", content: "StellarIndex" },
-      { property: "og:description", content: "An observing notebook for amateur astronomers: plan the night, log the session, identify images and share." },
+      {
+        name: "description",
+        content:
+          "An observing notebook for amateur astronomers: plan the night, log the session, identify images and share.",
+      },
+      { property: "og:title", content: "StellarIndex" },
+      {
+        property: "og:description",
+        content:
+          "An observing notebook for amateur astronomers: plan the night, log the session, identify images and share.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

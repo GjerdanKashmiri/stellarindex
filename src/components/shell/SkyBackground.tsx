@@ -33,7 +33,13 @@ export function SkyBackground({ speed = 1200 }: { speed?: number }) {
       <div
         ref={layer}
         className="si-trails-layer absolute"
-        style={{ left: "calc(82% - 1600px)", top: -1560, width: 3200, height: 3200, ["--trails-duration" as string]: `${duration}s` }}
+        style={{
+          left: "calc(82% - 1600px)",
+          top: -1560,
+          width: 3200,
+          height: 3200,
+          ["--trails-duration" as string]: `${duration}s`,
+        }}
       >
         <svg width="3200" height="3200" viewBox="0 0 3200 3200" fill="none" focusable="false">
           {paths.map((p) => (
@@ -48,8 +54,16 @@ export function SkyBackground({ speed = 1200 }: { speed?: number }) {
           ))}
         </svg>
       </div>
-      <div className="absolute inset-0" style={{ background: "radial-gradient(120% 70% at 50% 120%, var(--glow), transparent 60%)" }} />
-      <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, transparent, var(--veil))" }} />
+      <div
+        className="absolute inset-0"
+        style={{
+          background: "radial-gradient(120% 70% at 50% 120%, var(--glow), transparent 60%)",
+        }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{ background: "linear-gradient(180deg, transparent, var(--veil))" }}
+      />
     </div>
   );
 }

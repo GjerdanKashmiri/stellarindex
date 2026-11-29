@@ -16,5 +16,7 @@ export const Route = createFileRoute("/export")({
 });
 
 function Page() {
-  return <TaskScreen title="Export" subline="PDF, Markdown, JPG or a Reddit post" back="/journal" />;
+  return (
+    <TaskScreen title="Export" subline="PDF, Markdown, JPG or a Reddit post" back="/journal" />
+  );
 }

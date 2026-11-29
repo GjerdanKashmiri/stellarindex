@@ -1,14 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { nightHeader } from "@/lib/stellarindex-logic";
-import { PageHeader, PlaceholderCard } from "@/components/shell/PageHeader";
+import { validateSkySearch } from "@/lib/sky-search";
+import { SkyScreen } from "@/components/sky/SkyScreen";
 
 export const Route = createFileRoute("/")({
+  validateSearch: validateSkySearch,
   head: () => ({
     meta: [
       { title: "Sky · StellarIndex" },
-      { name: "description", content: "Plan tonight's observing: moon, clouds, darkness and targets." },
+      {
+        name: "description",
+        content: "Plan tonight's observing: moon, clouds, darkness and targets.",
+      },
       { property: "og:title", content: "Sky · StellarIndex" },
-      { property: "og:description", content: "Plan tonight's observing: moon, clouds, darkness and targets." },
+      {
+        property: "og:description",
+        content: "Plan tonight's observing: moon, clouds, darkness and targets.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -17,11 +24,13 @@ export const Route = createFileRoute("/")({
 });
 
 function Sky() {
-  const h = nightHeader("2026-11-28");
-  return (
-    <>
-      <PageHeader title="Sky" subline={`${h.label} ${h.title}${h.note}`} />
-      <PlaceholderCard />
-    </>
-  );
+  const { night = "" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const setNight = (k: string) =>
+    navigate({
+      to: "/",
+      search: (prev) => (k ? { ...prev, night: k } : {}),
+      replace: !!night && !!k,
+    });
+  return <SkyScreen night={night} setNight={setNight} />;
 }

@@ -16,5 +16,11 @@ export const Route = createFileRoute("/import")({
 });
 
 function Page() {
-  return <TaskScreen title="Import images" subline="4 files · read and solved on this device" back="/journal" />;
+  return (
+    <TaskScreen
+      title="Import images"
+      subline="4 files · read and solved on this device"
+      back="/journal"
+    />
+  );
 }

@@ -1,4 +1,3 @@
-// @ts-nocheck -- vendored unchanged from the spec; strict index checks are off for this file only.
 // StellarIndex — demo data and logic for the functional prototype
 // Extracted from the canvas "Astro Journal UI" (29 Nov 2026, desktop redesign: navigation rail, night drawer, Import tabs).
 // Paste the parts a screen needs into the Lovable prompt. The "UI view-models" section at the end returns exactly what each
@@ -473,9 +472,14 @@ export type CalendarCell =
       past: boolean; beyond: boolean; isToday: boolean; isSelected: boolean; aria: string };
 export const WEEKDAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+const wdName = (i: number) => SI_WD[i] ?? '';
+const mnName = (i: number) => SI_MN[i] ?? '';
+/** One forecast night: cloud %, low, mid, high, seeing ″, seeing rating, transparency, humidity %, wind km/h, temp °C, dew point °C. */
+type Wx = [number, number, number, number, number, number, number, number, number, number, number];
+
 /** Cells for SI_MONTHS[monthIndex], Monday first. Drawn: day, moon icon, event dot + label, darkness bar. */
 export function calendarMonth(monthIndex: number, selectedKey = '', today = SI_TODAY): { title: string; canPrev: boolean; canNext: boolean; cells: CalendarCell[] } {
-  const M = SI_MONTHS[monthIndex];
+  const M = SI_MONTHS[monthIndex] ?? SI_MONTHS[0]!;
   const lead = (new Date(Date.UTC(M.y, M.m, 1)).getUTCDay() + 6) % 7;
   const days = new Date(Date.UTC(M.y, M.m + 1, 0)).getUTCDate();
   const cells: CalendarCell[] = Array.from({ length: lead }, () => ({ blank: true as const }));
@@ -487,9 +491,9 @@ export function calendarMonth(monthIndex: number, selectedKey = '', today = SI_T
     else if (ph) { event = ph[0].replace(' Moon', '').replace('First ', '1st '); eventTone = ph[0] === 'New Moon' ? 'accent' : 'moonLit'; }
     cells.push({ blank: false, key: k, day: d, moonPath: moonPath(mo), illumPct: f.illumPct, darkness: f.darkness, event, eventTone,
       past: f.past, beyond: f.beyond, isToday: f.isToday, isSelected: k === selectedKey,
-      aria: SI_WD[new Date(Date.UTC(M.y, M.m, d)).getUTCDay()] + ' ' + d + ' ' + SI_MN[M.m] + ', moon ' + f.illumPct + '%' + (event ? ', ' + event : '') + (f.isToday ? ', today' : '') });
+      aria: wdName(new Date(Date.UTC(M.y, M.m, d)).getUTCDay()) + ' ' + d + ' ' + mnName(M.m) + ', moon ' + f.illumPct + '%' + (event ? ', ' + event : '') + (f.isToday ? ', today' : '') });
   }
-  return { title: SI_MN[M.m] + ' ' + M.y, canPrev: monthIndex > 0, canNext: monthIndex < SI_MONTHS.length - 1, cells };
+  return { title: mnName(M.m) + ' ' + M.y, canPrev: monthIndex > 0, canNext: monthIndex < SI_MONTHS.length - 1, cells };
 }
 /** Cell styling: text faint when past/beyond; today = raised bg + line2 border; selected = accentSoft bg + accent border. */
 export const cellStyle = (c: Extract<CalendarCell, { blank: false }>) => ({
@@ -498,8 +502,8 @@ export const cellStyle = (c: Extract<CalendarCell, { blank: false }>) => ({
 });
 
 // ---- Sky: header + condition cards (follow the selected night, else tonight) ----
-const parseKey = (k: string) => { const q = k.split('-').map(Number); return { y: q[0], m: q[1] - 1, d: q[2] }; };
-const shortDate = (y: number, m: number, d: number) => { const t = new Date(Date.UTC(y, m, d)); return SI_WD[t.getUTCDay()].slice(0, 3) + ' ' + t.getUTCDate() + ' ' + SI_MN[t.getUTCMonth()].slice(0, 3); };
+const parseKey = (k: string) => { const [y = 2026, mo = 1, d = 1] = k.split('-').map(Number); return { y, m: mo - 1, d }; };
+const shortDate = (y: number, m: number, d: number) => { const t = new Date(Date.UTC(y, m, d)); return wdName(t.getUTCDay()).slice(0, 3) + ' ' + t.getUTCDate() + ' ' + mnName(t.getUTCMonth()).slice(0, 3); };
 
 /** “Tonight Sat 28 → Sun 29 Nov · Belgrade, at 22:00” (+ “ · long-range forecast” from 7 days ahead). */
 export function nightHeader(dateKey: string, today = SI_TODAY) {
@@ -508,7 +512,7 @@ export function nightHeader(dateKey: string, today = SI_TODAY) {
   const W = (SI_WX as any)[dateKey];
   return {
     label: dateKey === key(today.y, today.m, today.d) ? 'Tonight' : 'Night of',
-    title: SI_WD[t0.getUTCDay()].slice(0, 3) + ' ' + d + ' → ' + shortDate(t1.getUTCFullYear(), t1.getUTCMonth(), t1.getUTCDate()),
+    title: wdName(t0.getUTCDay()).slice(0, 3) + ' ' + d + ' → ' + shortDate(t1.getUTCFullYear(), t1.getUTCMonth(), t1.getUTCDate()),
     note: ' · Belgrade, at 22:00' + (W && ahead >= 7 ? ' · long-range forecast' : ''),
   };
 }
@@ -519,7 +523,7 @@ export function nextPhaseLabel(dateKey: string) {
 }
 /** The four cards in the Sky right column (desktop 2 × 2) / mobile pager (page 1 Clouds + Moon, page 2 Sky darkness + Atmosphere). */
 export function conditionCards(dateKey: string) {
-  const { y, m, d } = parseKey(dateKey), mo = moon(y, m, d), W = (SI_WX as any)[dateKey] as number[] | undefined, S = SI_SITE;
+  const { y, m, d } = parseKey(dateKey), mo = moon(y, m, d), W = (SI_WX as unknown as Record<string, Wx | undefined>)[dateKey], S = SI_SITE;
   const atmo: { k: string; v: string; tone: Tone }[] = W ? [
     { k: 'Seeing', v: W[4].toFixed(1) + '″', tone: ratingTone(W[5]) as Tone },
     { k: 'Transp.', v: W[6] + '/5', tone: ratingTone(W[6]) as Tone },
@@ -565,3 +569,67 @@ export const IM_OVERLAYS = [
   { id: 'names', label: 'Names', defaultOn: true },
 ] as const;
 export const IM_HEADER = { title: 'Import images', subline: '4 files · read and solved on this device' };
+
+// ---- Sky: tonight's challenge (fixed demo values; the real app picks one per hemisphere each noon) ----
+export const SKY_CHALLENGE = {
+  title: 'Tonight’s challenge', region: 'northern sky',
+  tiers: [
+    { tier: 'Easy', name: 'M45 · Pleiades', best: 'best 22:57 · 69°', status: '✓ Caught at 21:42', caught: true, count: '1,284 caught tonight' },
+    { tier: 'Hard', name: 'M1 · Crab Nebula', best: 'best 00:44 · 67°', status: 'Not yet', caught: false, count: '342 caught tonight' },
+  ],
+} as const;
+
+// ---- Selected night (desktop drawer / mobile sheet) ----
+export type NightEvent = { title: string; detail: string; tone: Tone | 'line2' };
+/** Phase line first (“New Moon — 01:53 CET”), then catalogue events; “No scheduled events” + a hint when there are none. */
+export function nightEvents(dateKey: string): NightEvent[] {
+  const { y, m, d } = parseKey(dateKey), mo = moon(y, m, d), out: NightEvent[] = [];
+  const ph = (SI_PHASE_DAYS as unknown as Record<string, [string, string] | undefined>)[dateKey];
+  if (ph) out.push({ title: ph[0] + ' — ' + ph[1] + ' CET', tone: 'moonLit',
+    detail: ph[0] === 'New Moon' ? 'Start of the darkest week of the month.' : ph[0] === 'Full Moon' ? 'Bright sky all night — Moon, planets and double stars.' : 'Moon is up for half the night.' });
+  const evs = (SI_EVENTS as unknown as Record<string, { title: string; detail: string }[] | undefined>)[dateKey] ?? [];
+  evs.forEach((e) => out.push({ title: e.title, detail: e.detail, tone: 'accent2' }));
+  if (!out.length) out.push({ title: 'No scheduled events', tone: 'line2',
+    detail: mo.illum < 0.3 ? 'A quiet, dark night — good for faint galaxies and nebulae.' : 'Moon-dominated night — plan around bright targets.' });
+  return out;
+}
+/** Everything the Selected-night view shows. `targetIndex` = the chosen best-target button (default 0, the first). */
+export function nightDetail(dateKey: string, targetIndex = 0) {
+  const { y, m, d } = parseKey(dateKey), t0 = new Date(Date.UTC(y, m, d)), t1 = new Date(Date.UTC(y, m, d + 1)), mo = moon(y, m, d);
+  const ranked = rankTargets(y, m, d) as { target: (typeof SI_TARGETS)[number]; label: string }[];
+  const ti = Math.max(0, Math.min(targetIndex, ranked.length - 1));
+  const sel = ranked[ti]?.target ?? SI_TARGETS[0]!;
+  const raH = Math.floor(sel.ra), raM = String(Math.round((sel.ra % 1) * 60)).padStart(2, '0');
+  const recs = (SI_RECS as unknown as Record<string, { mode: string; parts: string[] }[] | undefined>)[sel.id] ?? SI_RECS.M45;
+  const miss = (SI_MISSING as unknown as Record<string, { item: string; why: string } | undefined>)[sel.id] ?? SI_MISSING._;
+  return {
+    label: 'Night of',
+    title: wdName(t0.getUTCDay()).slice(0, 3) + ' ' + d + ' → ' + wdName(t1.getUTCDay()).slice(0, 3) + ' ' + t1.getUTCDate() + ' ' + mnName(t1.getUTCMonth()) + ' ' + t1.getUTCFullYear(),
+    chips: { cloud: conditionCards(dateKey).clouds, moon: Math.round(mo.illum * 100) + '% · ' + phaseName(dateKey, mo), bortle: 'Bortle ' + SI_SITE.bortle },
+    events: nightEvents(dateKey),
+    targets: ranked.map((r, i) => ({ id: r.target.id, name: r.target.name, best: r.label, meta: r.target.type + ' · ' + r.target.con + ' · mag ' + r.target.mag, selected: i === ti })),
+    selected: { id: sel.id, short: sel.short, sizeLine: sel.type + ' · ' + sel.size + ' · RA ' + raH + 'h ' + raM + 'm · Dec ' + (sel.dec >= 0 ? '+' : '−') + Math.abs(sel.dec).toFixed(1) + '°' },
+    recs: recs.map((r) => ({ mode: r.mode, parts: r.parts })),   // gear parts only, no FOV numbers or comments
+    missing: miss,
+  };
+}
+
+// ---- Quote request flow (“Missing piece”), one state at a time; resets to idle when the night or the target changes ----
+export type QuoteState = 'idle' | 'consent' | 'sent' | 'offers' | 'done';
+export const QUOTE_COPY = {
+  heading: 'Missing piece',
+  idleButton: 'Request quotes from shops', idleNote: 'Free · shops see the item and your city, nothing else',
+  consent: 'Send this request to 4 shops in Serbia? They’ll see the item and ‘Belgrade’ — not your name or email. Offers arrive here, and you pick one.',
+  consentSend: 'Send request', consentCancel: 'Cancel',
+  sent: '✓ Sent to 4 shops · offers usually arrive within a few hours', showOffers: 'Show offers (demo)',
+  offersTag: 'sample data', accept: 'Accept',
+  done: (shop: string) => '✓ Offer from ' + shop + ' accepted. Only this shop now gets your contact details — the others are told the request is closed.',
+};
+export type QuoteAction = 'start' | 'cancel' | 'send' | 'showOffers' | { accept: string };
+export function quoteNext(state: QuoteState, action: QuoteAction): { state: QuoteState; winner?: string } {
+  if (typeof action === 'object') return state === 'offers' ? { state: 'done', winner: action.accept.split(' · ')[0] ?? action.accept } : { state };
+  const go: Record<QuoteState, Partial<Record<string, QuoteState>>> = {
+    idle: { start: 'consent' }, consent: { send: 'sent', cancel: 'idle' }, sent: { showOffers: 'offers' }, offers: {}, done: {},
+  };
+  return { state: go[state][action] ?? state };
+}

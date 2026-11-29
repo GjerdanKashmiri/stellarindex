@@ -16,8 +16,10 @@ export const Route = createFileRoute("/community")({
 });
 
 function Page() {
-  return <>
+  return (
+    <>
       <PageHeader title="Community" subline="Observers, reports and events near you" />
       <PlaceholderCard />
-    </>;
+    </>
+  );
 }

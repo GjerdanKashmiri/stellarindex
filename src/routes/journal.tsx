@@ -16,8 +16,10 @@ export const Route = createFileRoute("/journal")({
 });
 
 function Page() {
-  return <>
+  return (
+    <>
       <PageHeader title="Journal" subline="Your sessions, gear and notes" />
       <PlaceholderCard />
-    </>;
+    </>
+  );
 }
