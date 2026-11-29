@@ -4,6 +4,7 @@ import { validateImportSearch } from "@/lib/task-search";
 import { useStore } from "@/lib/store";
 import { TaskModal } from "@/components/shell/TaskModal";
 import { ImportScreen } from "@/components/import/ImportScreen";
+import { TaskSkeleton } from "@/components/shell/TaskSkeleton";
 
 export const Route = createFileRoute("/import")({
   validateSearch: validateImportSearch,
@@ -18,7 +19,12 @@ export const Route = createFileRoute("/import")({
     ],
   }),
   component: Page,
+  pendingComponent: Pending,
 });
+
+function Pending() {
+  return <TaskSkeleton label="Import images" cols={3} />;
+}
 
 function Page() {
   const { file, tab = "result" } = Route.useSearch();

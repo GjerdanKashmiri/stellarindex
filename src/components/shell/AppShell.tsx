@@ -6,6 +6,8 @@ import { useStore } from "@/lib/store";
 import { Switch } from "@/components/ui/stellar";
 import { SkyBackground } from "./SkyBackground";
 import { AvatarMenu } from "./AvatarMenu";
+import { DemoPanel } from "./DemoPanel";
+import { Welcome } from "./Welcome";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<string, LucideIcon> = { moon: Moon, "book-open": BookOpen, users: Users };
@@ -159,6 +161,7 @@ function Toast() {
   const toast = useStore((s) => s.ui.toast);
   return (
     <div
+      role="status"
       aria-live="polite"
       className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex justify-center px-4 md:bottom-8"
     >
@@ -192,6 +195,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="min-h-screen">{children}</main>
       )}
       <Toast />
+      <DemoPanel />
+      <Welcome />
     </>
   );
 }

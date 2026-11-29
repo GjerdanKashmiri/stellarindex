@@ -10,7 +10,7 @@ import {
 } from "@/lib/stellarindex-logic";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { useEscClose } from "./parts";
+import { useEscClose } from "@/hooks/ui-hooks";
 
 export function RigGrid() {
   const { rigs, inSession, activeRig } = useStore((s) => s.rigs);

@@ -10,6 +10,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUp, CloudOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/store";
+import { useFocusTrap } from "@/hooks/ui-hooks";
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { pill?: boolean };
 
@@ -211,6 +212,7 @@ function Overlay({
   kind: "drawer" | "sheet";
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref);
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;

@@ -8,7 +8,8 @@ import {
 } from "@tanstack/react-router";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEEP_MS, ImportScreen } from "@/components/import/ImportScreen";
+import { ImportScreen } from "@/components/import/ImportScreen";
+import { DEEP_MS } from "@/lib/import-state";
 import { ExportScreen } from "@/components/export/ExportScreen";
 import { importView, type ImportTab } from "@/lib/stellarindex-logic";
 import { validateImportSearch } from "@/lib/task-search";

@@ -9,7 +9,7 @@ import {
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JournalScreen } from "@/components/journal/JournalScreen";
-import { noteWordCount } from "@/components/journal/NoteEditor";
+import { noteWordCount } from "@/lib/note-words";
 import { validateJournalSearch, type JournalTab } from "@/lib/journal-search";
 import {
   J_RIGS,

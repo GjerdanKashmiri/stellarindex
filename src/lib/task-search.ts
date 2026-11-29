@@ -1,4 +1,4 @@
-import type { ImportTab } from "./stellarindex-logic";
+import type { ExportFormat, ImportTab } from "./stellarindex-logic";
 
 export type ImportSearch = { file?: number; tab?: ImportTab };
 export function validateImportSearch(search: Record<string, unknown>): ImportSearch {
@@ -8,4 +8,10 @@ export function validateImportSearch(search: Record<string, unknown>): ImportSea
   const t = search["tab"];
   if (t === "result" || t === "rig" || t === "details") out.tab = t;
   return out;
+}
+
+export type ExportSearch = { format?: ExportFormat };
+export function validateExportSearch(search: Record<string, unknown>): ExportSearch {
+  const f = search["format"];
+  return f === "pdf" || f === "md" || f === "jpg" || f === "reddit" ? { format: f } : {};
 }

@@ -9,7 +9,7 @@ import { tv } from "./tone";
 const MONTHS =
   /\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/;
 /** "Sun 13 → Mon 14 December 2026" → "… 14 Dec 2026" for the phone sheet. */
-export const shortMonth = (t: string) => t.replace(MONTHS, (m) => m.slice(0, 3));
+const shortMonth = (t: string) => t.replace(MONTHS, (m) => m.slice(0, 3));
 
 const H = ({ children }: { children: string }) => (
   <h3 className="mt-6 mb-3 text-[13px] font-semibold text-muted">{children}</h3>

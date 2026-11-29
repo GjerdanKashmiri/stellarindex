@@ -10,7 +10,7 @@ import { useStore } from "@/lib/store";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { PlusBadge } from "@/components/ui/stellar";
 import { ObservingNote } from "@/components/note/ObservingNote";
-import { useWidth } from "@/components/journal/parts";
+import { useWidth } from "@/hooks/ui-hooks";
 import { cn } from "@/lib/utils";
 import { copyText, downloadBlob, downloadUrl, printNote } from "./actions";
 
@@ -70,6 +70,18 @@ export function ExportScreen({ onClose }: { onClose: () => void }) {
   const noteRef = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const boxW = useWidth(box, 640);
+  const [noteH, setNoteH] = useState(0);
+  const visualFmt = format === "pdf" || format === "jpg";
+  useEffect(() => {
+    const el = noteRef.current;
+    if (!el) return;
+    const read = () => setNoteH(el.offsetHeight);
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [visualFmt, isMobile]);
   const text = exportText(format);
 
   useEffect(() => {
@@ -134,7 +146,7 @@ export function ExportScreen({ onClose }: { onClose: () => void }) {
     >
       {visual ? (
         <div className="flex justify-center p-3 md:p-6">
-          <div style={{ width: noteW * scale, height: "auto" }}>
+          <div style={{ width: noteW * scale, height: noteH ? noteH * scale : "auto" }}>
             <div
               ref={noteRef}
               style={{

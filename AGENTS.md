@@ -46,3 +46,6 @@ use the editor.
 - Network demo state is online → offline → syncing → done; "pending" means offline or syncing. Why: drives the reconnect sequence and pending note.
 - Import renders only what `importView(state)` returns; its state lives in the store `imports` slice, file/tab deep links in the URL (`/import?file=2&tab=rig`, src/lib/task-search.ts). Why: one pure function owns the screen's rules.
 - Import and Export are desktop modals over an inert Journal (src/components/shell/TaskModal.tsx), full screen on phones; exports run client-side only (print stylesheet `.si-print-only`, Blob downloads, html-to-image). Why: browser-only prototype.
+- Reconnect is one store action (`reconnect`); community actions taken offline go into `queued` and are reported on reconnect, and Import replays when `network` leaves offline. Why: every screen must react to one sequence.
+- Shared hooks live in src/hooks/ui-hooks.ts and non-component helpers in src/lib, never exported from component files. Why: react-refresh lint must stay warning-free outside src/components/ui.
+- Demo controls (Shift + D / 5 avatar taps) and the welcome card live in src/components/shell; the welcome flag is `prefs.welcome`. Why: Reset must bring it back.

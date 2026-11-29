@@ -10,20 +10,12 @@ import { useStore, type Imports } from "@/lib/store";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { PlusBadge } from "@/components/ui/stellar";
 import { SolvedFrame } from "@/components/frame/SolvedFrame";
-import { useWidth } from "@/components/journal/parts";
+import { useWidth } from "@/hooks/ui-hooks";
+import { DEEP_MS, toImportState } from "@/lib/import-state";
 import { tv } from "@/components/sky/tone";
 import { cn } from "@/lib/utils";
 
 type View = ReturnType<typeof importView>;
-export const DEEP_MS = 2200;
-
-/** Drop keys whose value is undefined (exactOptionalPropertyTypes). */
-export function toImportState(s: Imports, offline: boolean): ImportState {
-  const out: Record<string, unknown> = { offline };
-  for (const [k, v] of Object.entries(s)) if (v !== undefined) out[k] = v;
-  return out as ImportState;
-}
-
 const TABS: { id: ImportTab; label: string }[] = [
   { id: "result", label: "Result" },
   { id: "rig", label: "Rig" },
@@ -284,7 +276,7 @@ export function ImportScreen({
   const imports = useStore((s) => s.imports);
   const setImports = useStore((s) => s.setImports);
   const offline = useStore((s) => s.network === "offline");
-  const setNetwork = useStore((s) => s.setNetwork);
+  const reconnect = useStore((s) => s.reconnect);
   const trial = useStore((s) => s.plus.trial);
   const setTrial = useStore((s) => s.setTrial);
   const showToast = useStore((s) => s.showToast);
@@ -299,6 +291,12 @@ export function ImportScreen({
   const set = (p: Partial<Imports>) => setImports(p);
 
   // Replay: add a step every IMPORT_STEP_MS until done.
+  // Coming back online (from any screen's reconnect) replays the steps to solved.
+  const wasOffline = useRef(offline);
+  useEffect(() => {
+    if (wasOffline.current && !offline) setImports({ stage: 0 });
+    wasOffline.current = offline;
+  }, [offline, setImports]);
   useEffect(() => {
     if (imports.stage === undefined || imports.stage >= v.stepCount) return;
     const t = setTimeout(() => setImports({ stage: (imports.stage ?? 0) + 1 }), IMPORT_STEP_MS);
@@ -380,8 +378,7 @@ export function ImportScreen({
       </div>
       <button
         onClick={() => {
-          setNetwork("online");
-          setImports({ stage: 0 });
+          reconnect();
         }}
         className="h-9 shrink-0 rounded-full border border-line2 px-4 text-[13px] hover:bg-raised max-md:w-full"
       >
@@ -514,7 +511,8 @@ export function ImportScreen({
     <footer
       className={cn(
         "flex shrink-0 items-center gap-3 border-t border-line px-[22px] py-3.5",
-        isMobile && "sticky bottom-0 flex-col bg-solid",
+        isMobile &&
+          "sticky bottom-0 z-30 flex-col bg-solid pb-[calc(14px+env(safe-area-inset-bottom))]",
       )}
     >
       <p className="min-w-0 flex-1 text-[12px] text-muted">{v.footer.note}</p>
@@ -595,7 +593,12 @@ export function ImportScreen({
               <RotateCcw size={16} strokeWidth={1.8} />
             </button>
           </div>
-          <div className="mx-3 h-[3px] rounded-full bg-line">
+          <div
+            role="progressbar"
+            aria-label="Solve progress"
+            aria-valuenow={v.pct}
+            className="mx-3 h-[3px] shrink-0 overflow-hidden rounded-full bg-line2"
+          >
             <div
               className="h-full rounded-full bg-accent transition-all"
               style={{ width: v.pct + "%" }}

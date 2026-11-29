@@ -58,7 +58,7 @@ function safeClear() {
   }
 }
 
-type Prefs = { palette: Palette; nightVision: boolean; alert: boolean };
+type Prefs = { palette: Palette; nightVision: boolean; alert: boolean; welcome: boolean };
 type Ui = { selectedNightKey: string; monthIndex: number; targetIndex: number; toast: string };
 export type Community = {
   loc: string;
@@ -115,7 +115,10 @@ export type Quote = { state: QuoteState; winner: string };
 const idleQuote = (): Quote => ({ state: "idle", winner: "" });
 
 const seed = () => ({
-  prefs: { palette: "polar-night", nightVision: false, alert: false } as Prefs,
+  prefs: { palette: "polar-night", nightVision: false, alert: false, welcome: false } as Prefs,
+  /** Community actions taken while offline; sent on reconnect. */
+  queued: [] as string[],
+  demoOpen: false,
   network: "online" as NetworkState,
   ui: { selectedNightKey: "", monthIndex: 0, targetIndex: 0, toast: "" } as Ui,
   // Filled by later screens.
@@ -160,9 +163,16 @@ type State = ReturnType<typeof seed> & {
   toggleFormat: (id: string) => void;
   setNote: (field: "title" | 0 | 1, text: string) => void;
   reconnect: () => void;
+  goOffline: () => void;
+  setWelcomeSeen: () => void;
+  setDemoOpen: (on: boolean) => void;
   setImports: (patch: Partial<Imports>, replace?: boolean) => void;
   setExportFormat: (f: ExportFormat) => void;
 };
+
+/** Toast after reconnect: queued community actions win, else the forecast refresh. */
+export const reconnectToast = (queued: number) =>
+  queued > 0 ? `${queued} action${queued === 1 ? "" : "s"} sent` : "Forecast updated";
 
 const toggle = (list: string[], id: string) =>
   list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
@@ -218,6 +228,11 @@ export const useStore = create<State>((set, get) => {
     set((s) => ({ session: { ...s.session, ...patch } }));
     safeWrite(SESSION_KEY, get().session);
   };
+  /** While offline, a community action is queued; undoing it removes it from the queue. */
+  const queue = (id: string) => {
+    if (get().network !== "offline") return;
+    set((s) => ({ queued: toggle(s.queued, id) }));
+  };
   return {
     ...seed(),
     hydrated: false,
@@ -229,6 +244,7 @@ export const useStore = create<State>((set, get) => {
           palette: p.palette && PALETTES.includes(p.palette) ? p.palette : s.prefs.palette,
           nightVision: typeof p.nightVision === "boolean" ? p.nightVision : s.prefs.nightVision,
           alert: typeof p.alert === "boolean" ? p.alert : s.prefs.alert,
+          welcome: p.welcome === true,
         },
       }));
     },
@@ -273,7 +289,8 @@ export const useStore = create<State>((set, get) => {
         const r = quoteNext(s.quote.state, a);
         return { quote: { state: r.state, winner: r.winner ?? s.quote.winner } };
       }),
-    setNetwork: (network) => set({ network }),
+    setNetwork: (network) =>
+      set((s) => ({ network, queued: network === "offline" ? s.queued : [] })),
     setUi: (patch) => set((s) => ({ ui: { ...s.ui, ...patch } })),
     changeArea: (next) =>
       set((s) => ({
@@ -293,10 +310,12 @@ export const useStore = create<State>((set, get) => {
       safeWrite(COMMUNITY_KEY, get().community);
     },
     toggleLike: (id) => {
+      queue(id);
       set((s) => ({ community: { ...s.community, liked: toggle(s.community.liked, id) } }));
       safeWrite(COMMUNITY_KEY, get().community);
     },
     toggleEvent: (id) => {
+      queue(id);
       set((s) => ({ community: { ...s.community, pressed: toggle(s.community.pressed, id) } }));
       safeWrite(COMMUNITY_KEY, get().community);
     },
@@ -305,6 +324,7 @@ export const useStore = create<State>((set, get) => {
       safeWrite(COMMUNITY_KEY, get().community);
     },
     postEvent: (e) => {
+      queue(e.id);
       set((s) => ({
         community: {
           ...s.community,
@@ -385,10 +405,21 @@ export const useStore = create<State>((set, get) => {
       if (netTimer) clearTimeout(netTimer);
       set({ network: "syncing" });
       netTimer = setTimeout(() => {
-        set({ network: "done" });
+        const n = get().queued.length;
+        set({ network: "done", queued: [] });
+        get().showToast(reconnectToast(n), 2600);
         netTimer = setTimeout(() => set({ network: "online" }), NET_TIMING.doneMs);
       }, NET_TIMING.syncingMs);
     },
+    goOffline: () => {
+      if (netTimer) clearTimeout(netTimer);
+      set({ network: "offline" });
+    },
+    setWelcomeSeen: () => {
+      set((s) => ({ prefs: { ...s.prefs, welcome: true } }));
+      safeWrite(PREFS_KEY, get().prefs);
+    },
+    setDemoOpen: (demoOpen) => set({ demoOpen }),
     resetDemo: () => {
       safeClear();
       const network = get().network; // offline flag comes from the URL, not stored data

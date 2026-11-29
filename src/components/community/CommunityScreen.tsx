@@ -81,7 +81,7 @@ function Radio<T extends string | number>({
 function ReportCard({ r }: { r: Report }) {
   const liked = useStore((s) => s.community.liked.includes(reportId(r)));
   const toggleLike = useStore((s) => s.toggleLike);
-  const offline = useStore((s) => s.network === "offline");
+  const queued = useStore((s) => s.queued);
   const [open, setOpen] = useState(false);
   const chip = "inline-flex h-7 items-center rounded-full px-2.5 text-[12px]";
   return (
@@ -133,7 +133,7 @@ function ReportCard({ r }: { r: Report }) {
         >
           <Heart size={15} strokeWidth={1.8} fill={liked ? "currentColor" : "none"} />
           {likesLabel(r.likes, liked)}
-          {liked && offline && <span className="text-[11px] text-faint">{QUEUED}</span>}
+          {queued.includes(reportId(r)) && <span className="text-[11px] text-faint">{QUEUED}</span>}
         </button>
       </div>
     </article>
@@ -354,16 +354,18 @@ function Events({
   const club = useStore((s) => s.community.club);
   const setClub = useStore((s) => s.setClub);
   const showToast = useStore((s) => s.showToast);
-  const offline = useStore((s) => s.network === "offline");
+  const queued = useStore((s) => s.queued);
   const { list } = filterEvents(locId, mine, range, cat);
 
   const closeForm = () => {
     setForm(false);
     requestAnimationFrame(() => plusRef.current?.focus());
   };
+  const closeRef = useRef(closeForm);
+  closeRef.current = closeForm;
   useEffect(() => {
     if (!form) return;
-    const on = (e: KeyboardEvent) => e.key === "Escape" && closeForm();
+    const on = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, [form]);
@@ -452,7 +454,7 @@ function Events({
                 className={pill(on)}
               >
                 {c.button}
-                {on && offline && <span className="text-[11px] text-faint">{QUEUED}</span>}
+                {queued.includes(e.id) && <span className="text-[11px] text-faint">{QUEUED}</span>}
               </button>
             </div>
           </article>

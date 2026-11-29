@@ -1,27 +1,9 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { usePending } from "@/hooks/ui-hooks";
 import { Check, CloudOff, Globe, Lock, RefreshCw, Star } from "lucide-react";
 import { NET_CHIP, challengeChip } from "@/lib/stellarindex-logic";
 import { useStore, type Visibility } from "@/lib/store";
 import { tv } from "@/components/sky/tone";
 import { cn } from "@/lib/utils";
-
-export const usePending = () => useStore((s) => s.network === "offline" || s.network === "syncing");
-
-/** Width of an element, kept current with ResizeObserver. */
-export function useWidth(ref: RefObject<HTMLElement | null>, fallback: number) {
-  const [w, setW] = useState(fallback);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const read = () => setW(el.clientWidth || fallback);
-    read();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref, fallback]);
-  return w;
-}
 
 export function NetChip() {
   const net = useStore((s) => s.network);
@@ -94,24 +76,4 @@ export function VisibilityToggle({ full }: { full?: boolean }) {
       ))}
     </div>
   );
-}
-
-/** Esc closes, then focus returns to the opener. */
-export function useEscClose(
-  open: boolean,
-  close: () => void,
-  opener?: RefObject<HTMLElement | null>,
-) {
-  const ref = useRef(close);
-  ref.current = close;
-  useEffect(() => {
-    if (!open) return;
-    const on = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      ref.current();
-      requestAnimationFrame(() => opener?.current?.focus());
-    };
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, [open, opener]);
 }

@@ -2,7 +2,7 @@ import { Star, X } from "lucide-react";
 import { SESSIONS_COPY as C, sessionRows } from "@/lib/stellarindex-logic";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { usePending } from "./parts";
+import { usePending } from "@/hooks/ui-hooks";
 
 export function SessionsList({ onClose, sheet }: { onClose?: () => void; sheet?: boolean }) {
   const { favs, sessionsTab: tab, visibility } = useStore((s) => s.session);

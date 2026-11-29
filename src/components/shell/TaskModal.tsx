@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useFocusTrap } from "@/hooks/ui-hooks";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { JournalScreen } from "@/components/journal/JournalScreen";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,14 @@ export function TaskModal({
   maxH?: string;
 }) {
   const isMobile = useIsMobile();
-  if (isMobile) return <div className="min-h-screen bg-solid">{children}</div>;
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref, true, isMobile);
+  if (isMobile)
+    return (
+      <div ref={ref} role="dialog" aria-label={label} className="min-h-screen bg-solid">
+        {children}
+      </div>
+    );
   return (
     <div className="relative min-h-screen">
       <div
@@ -31,6 +39,7 @@ export function TaskModal({
         style={{ background: "rgba(2,4,10,.66)", backdropFilter: "blur(3px)" }}
       >
         <div
+          ref={ref}
           role="dialog"
           aria-modal="true"
           aria-label={label}

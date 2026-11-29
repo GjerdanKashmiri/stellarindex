@@ -20,7 +20,8 @@ import { useStore } from "@/lib/store";
 import { BackToTop } from "@/components/ui/stellar";
 import { ObservingNote, type NoteField } from "@/components/note/ObservingNote";
 import { cn } from "@/lib/utils";
-import { usePending, useWidth } from "./parts";
+import { usePending, useWidth } from "@/hooks/ui-hooks";
+import { EDITED, noteWordCount } from "@/lib/note-words";
 
 const ICONS: Record<string, LucideIcon> = {
   bold: Bold,
@@ -37,17 +38,6 @@ const ICONS: Record<string, LucideIcon> = {
   "undo-2": Undo2,
   "redo-2": Redo2,
 };
-const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
-const SEED_WORDS = Number(NOTE_STATUS.split(" ")[0]) || 412;
-const SEED_EDITABLE =
-  words(OBSERVING_NOTE.title) + OBSERVING_NOTE.body.reduce((n, p) => n + words(p), 0);
-const EDITED = NOTE_STATUS.split(" · ")[1] ?? "";
-
-/** Live word count: the seed note is 412 words; edits to the title and body shift it. */
-export function noteWordCount(title: string, body: string[]) {
-  return SEED_WORDS - SEED_EDITABLE + words(title) + body.reduce((n, p) => n + words(p), 0);
-}
-
 function useNote() {
   const s = useStore((st) => st.session);
   const setNote = useStore((st) => st.setNote);

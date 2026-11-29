@@ -852,6 +852,8 @@ export function solvedFrame(o: { size: number; mode?: FrameMode; fov?: number; v
   });
   const c = proj(56.75, 24.25), mer = proj(56.582, 23.948), mai = proj(56.457, 24.368);
   const ringR = Math.min(0.92 * S / fov, 0.44 * S);
+  // Keep the whole ring and its badge inside the frame (narrow afocal fields push the ring past the top edge otherwise).
+  const ringCx = Math.min(Math.max(c.x, ringR + 8 * f), S - ringR - 8 * f), ringCy = Math.min(Math.max(c.y, ringR + 30 * f), S - ringR - 8 * f);
   const P = (n: string) => named.find((x) => x.name === n)!;
   const pairs: [string, string][] = [['Alcyone', 'Atlas'], ['Alcyone', 'Merope'], ['Alcyone', 'Maia'], ['Maia', 'Electra'], ['Electra', 'Merope'], ['Maia', 'Taygeta'], ['Atlas', 'Pleione']];
   return {
@@ -863,7 +865,7 @@ export function solvedFrame(o: { size: number; mode?: FrameMode; fov?: number; v
     vignetteGradient: 'radial-gradient(circle at 50% 50%, transparent 0, transparent 44%, rgba(0,0,0,0.7) 47.5%, #000 49.5%)',
     detect: [...named.map((n) => ({ x: n.cx - 9 * f, y: n.cy - 9 * f, w: 18 * f })), ...field.slice(0, 40).map((p) => ({ x: p.x - 5 * f, y: p.y - 5 * f, w: 10 * f }))],
     asterism: pairs.map(([a, b]) => ({ x1: P(a).cx, y1: P(a).cy, x2: P(b).cx, y2: P(b).cy })),
-    ring: { show: mode === 'solved' && (o.showRing ?? true), cx: c.x, cy: c.y, r: ringR, badgeX: c.x, badgeY: Math.max(6, c.y - ringR - 24 * f), badge: 'M45 · Pleiades', badgeShow: mode === 'solved' && (o.showLabels ?? true) },
+    ring: { show: mode === 'solved' && (o.showRing ?? true), cx: ringCx, cy: ringCy, r: ringR, badgeX: ringCx, badgeY: Math.max(4 * f, ringCy - ringR - 24 * f), badge: 'M45 · Pleiades', badgeShow: mode === 'solved' && (o.showLabels ?? true) },
     hud: { show: (o.hud ?? true) && mode !== 'clean', left: 'RA 03h 47m 24s · Dec +24° 07′', right: o.hudScale ?? '2.59° × 2.59° · 3.10″/px · N↑ E←', stacked: S < 420 },   // stacked = two lines on small frames
     aria: mode === 'scanning' ? 'Star field being plate-solved: detected stars boxed, matching asterism lines drawn' : 'Solved frame of M45, the Pleiades, with the brightest members labelled',
   };

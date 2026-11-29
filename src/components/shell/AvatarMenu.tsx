@@ -1,20 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { RAIL_FOOTER, SI_PALS } from "@/lib/stellarindex-logic";
-import { PALETTES, useStore, type Palette } from "@/lib/store";
+import { RAIL_FOOTER } from "@/lib/stellarindex-logic";
+import { useStore } from "@/lib/store";
+import { PalettePicker } from "./PalettePicker";
 import { cn } from "@/lib/utils";
-
-const NAMES: Record<Palette, keyof typeof SI_PALS> = {
-  "polar-night": "Polar Night",
-  "violet-horizon": "Violet Horizon",
-  "teal-meridian": "Teal Meridian",
-  "observatory-amber": "Observatory Amber",
-};
 
 export function AvatarMenu({ placement }: { placement: "rail" | "header" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const { palette, nightVision } = useStore((s) => s.prefs);
-  const setPalette = useStore((s) => s.setPalette);
+  const nightVision = useStore((s) => s.prefs.nightVision);
+  const setDemoOpen = useStore((s) => s.setDemoOpen);
+  const taps = useRef<number[]>([]);
   const avatar = RAIL_FOOTER.find((f) => f.id === "avatar");
 
   useEffect(() => {
@@ -35,7 +30,18 @@ export function AvatarMenu({ placement }: { placement: "rail" | "header" }) {
         aria-label={`${avatar?.title ?? "Account"} · palette`}
         aria-expanded={open}
         aria-haspopup="dialog"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          // Five quick taps on the phone avatar open the hidden demo controls.
+          const now = Date.now();
+          taps.current = [...taps.current.filter((t) => now - t < 2500), now];
+          if (placement === "header" && taps.current.length >= 5) {
+            taps.current = [];
+            setOpen(false);
+            setDemoOpen(true);
+            return;
+          }
+          setOpen((o) => !o);
+        }}
         className={cn(
           "flex items-center justify-center rounded-full bg-accent-soft text-[13px] font-semibold text-accent",
           placement === "rail" ? "size-9" : "size-11",
@@ -54,35 +60,8 @@ export function AvatarMenu({ placement }: { placement: "rail" | "header" }) {
         >
           <p className="text-[13px] font-semibold">{avatar?.title}</p>
           <p className="text-[12px] text-muted">Belgrade · Bortle 4</p>
-          <p id="palette-label" className="mt-4 mb-2 text-[12px] font-semibold text-muted">
-            Palette
-          </p>
-          <div role="radiogroup" aria-labelledby="palette-label" className="flex flex-col gap-1">
-            {PALETTES.map((p) => {
-              const pal = SI_PALS[NAMES[p]];
-              return (
-                <button
-                  key={p}
-                  role="radio"
-                  aria-checked={palette === p}
-                  disabled={nightVision}
-                  onClick={() => setPalette(p)}
-                  className={cn(
-                    "flex min-h-10 items-center gap-2.5 rounded-xl px-2 text-left text-[13px] transition disabled:opacity-50",
-                    palette === p ? "bg-accent-soft" : "hover:bg-raised",
-                  )}
-                >
-                  <span
-                    className="flex size-4 shrink-0 items-center justify-center rounded-full border border-line2"
-                    style={{ background: pal.bg }}
-                  >
-                    <span className="size-2 rounded-full" style={{ background: pal.accent }} />
-                  </span>
-                  {NAMES[p]}
-                </button>
-              );
-            })}
-          </div>
+          <p className="mt-4 mb-2 text-[12px] font-semibold text-muted">Palette</p>
+          <PalettePicker />
           {nightVision && (
             <p className="mt-3 text-[12px] text-muted">
               Night vision is on — palettes return when you turn it off.
